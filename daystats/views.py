@@ -79,12 +79,15 @@ def moving_average(points, window_size):
         return points
 
     half_window = window_size // 2
+    last_index = len(points) - 1
     smoothed_points = []
     for index, (point_date, _) in enumerate(points):
-        start = max(0, index - half_window)
-        end = min(len(points), index + half_window + 1)
-        window_values = [value for _, value in points[start:end]]
-        average = round(sum(window_values) / len(window_values), 2)
+        # as many neighbours on the right as on the left: a window cut by
+        # the edge would average the newest value with older ones only,
+        # and the line would lag behind the latest record
+        radius = min(half_window, index, last_index - index)
+        window = points[index - radius:index + radius + 1]
+        average = round(sum(value for _, value in window) / len(window), 2)
         smoothed_points.append((point_date, average))
     return smoothed_points
 

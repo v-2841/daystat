@@ -55,7 +55,9 @@ Charts and summaries live on one page with tabs. The weight and calories tab
 lets the user switch between metrics and time ranges: week, month, six months,
 year, and five years. Longer ranges smooth the
 data with the same moving-average helper used by the chart API, so long-term
-trends are easier to read.
+trends are easier to read. The averaging window is centred and narrows evenly
+towards both ends of the period, so the line starts and ends at the real first
+and last values instead of lagging behind the latest record.
 
 Smoothing flattens the real highs and lows, so the chart also marks the real
 days and labels their values: one high and one low on a week, two of each on
