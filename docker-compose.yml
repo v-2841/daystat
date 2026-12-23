@@ -16,6 +16,7 @@ services:
     volumes:
       - ./static/:/app/static/
       - ./db.sqlite3:/app/db.sqlite3
+      - ./logs/:/app/logs/
 
 volumes:
   caddy_data:

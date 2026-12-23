@@ -440,6 +440,11 @@ previous commit.
 
 ## Notes
 
+- With `DEBUG=False` errors and warnings go to `logs/daystat.log` with their
+  tracebacks. The folder is mounted into the container, so the file survives a
+  deploy. At 100 MB it becomes `daystat.log.1`, and only one such part is kept.
+  The container log, `docker compose logs app`, has them too, together with the
+  requests.
 - With `DEBUG=False` the login and CSRF cookies are sent over HTTPS only.
 - The default database is `db.sqlite3`.
 - Runtime static files are collected into `static/`. `collectstatic` gives

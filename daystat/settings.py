@@ -123,6 +123,49 @@ SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
+# without this Django prints the errors with DEBUG on only, and a page that
+# fails in production leaves no trace of the reason; the file outlives the
+# container, whose own log is gone with every deploy
+LOG_HANDLERS = ['console'] if DEBUG else ['console', 'file']
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'plain': {
+            'format': '{asctime} {levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'plain',
+        },
+        'file': {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': BASE_DIR / 'logs' / 'daystat.log',
+            'maxBytes': 100 * 1024 * 1024,
+            'backupCount': 1,
+            'encoding': 'utf-8',
+            # opened with the first message: the image build has no folder
+            'delay': True,
+            'level': 'WARNING',
+            'formatter': 'plain',
+        },
+    },
+    'root': {
+        'handlers': LOG_HANDLERS,
+        'level': 'WARNING',
+    },
+    'loggers': {
+        'django': {
+            'handlers': LOG_HANDLERS,
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}
+
 AUTH_USER_MODEL = 'users.User'
 
 LOGIN_URL = 'users:login'

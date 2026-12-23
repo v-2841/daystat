@@ -167,3 +167,6 @@ static/
 # Tailwind CLI binary and generated stylesheet
 .django_tailwind_cli/
 staticfiles/css/tailwind.css
+
+# Application log
+logs/
