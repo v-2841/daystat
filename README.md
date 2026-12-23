@@ -440,6 +440,7 @@ previous commit.
 
 ## Notes
 
+- With `DEBUG=False` the login and CSRF cookies are sent over HTTPS only.
 - The default database is `db.sqlite3`.
 - Runtime static files are collected into `static/`. `collectstatic` gives
   every file a content hash in its name (`core.storage.HashedStaticFilesStorage`),

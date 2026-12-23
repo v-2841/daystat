@@ -119,6 +119,10 @@ CSRF_TRUSTED_ORIGINS = [i.strip() for i in os.getenv('CSRF_TRUSTED_ORIGINS', '')
 
 SESSION_SAVE_EVERY_REQUEST = True
 
+# the site is served over https only; the development server has none
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
 AUTH_USER_MODEL = 'users.User'
 
 LOGIN_URL = 'users:login'
