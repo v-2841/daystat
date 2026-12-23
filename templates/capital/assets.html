@@ -43,7 +43,18 @@
                             <span class="muted block text-xs">{{ asset.symbol }}</span>
                         </span>
                         <span class="flex shrink-0 items-center gap-3">
-                            {% if asset.volatile %}<span class="badge badge-warn">волатильный</span>{% endif %}
+                            {% if asset.show_reversed %}
+                                <span class="text-accent"
+                                      role="img"
+                                      aria-label="Курс показывается наоборот"
+                                      title="Курс показывается наоборот">{% icon "arrows-left-right" "icon w-5 h-5" %}</span>
+                            {% endif %}
+                            {% if asset.volatile %}
+                                <span class="text-[var(--status-warn)]"
+                                      role="img"
+                                      aria-label="Волатильный"
+                                      title="Волатильный">{% icon "pulse" "icon w-5 h-5" %}</span>
+                            {% endif %}
                             <span class="text-accent">{% icon "pencil-simple" "icon w-4 h-4" %}</span>
                         </span>
                     </a>

@@ -16,7 +16,12 @@
                             </span>
                         </span>
                         <span class="flex shrink-0 items-center gap-2">
-                            {% if holding.asset.volatile %}<span class="badge badge-warn">волатильный</span>{% endif %}
+                            {% if holding.asset.volatile %}
+                                <span class="text-[var(--status-warn)]"
+                                      role="img"
+                                      aria-label="Волатильный"
+                                      title="Волатильный">{% icon "pulse" "icon w-5 h-5" %}</span>
+                            {% endif %}
                             <span class="font-display text-strong font-bold tabular-nums">{{ holding.dollars|usd }}</span>
                         </span>
                     </div>

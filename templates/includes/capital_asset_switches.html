@@ -1,7 +1,10 @@
 {% load ui %}
 <div class="flex items-center justify-between gap-4">
     <label class="min-w-0" for="{{ form.volatile.id_for_label }}">
-        <span class="field-label mb-0">Волатильный</span>
+        <span class="field-label mb-0 flex items-center gap-1.5">
+            Волатильный
+            {% icon "pulse" "icon w-5 h-5 text-[var(--status-warn)]" %}
+        </span>
         <span class="muted block text-xs">Цена сильно скачет, считать отдельно</span>
     </label>
     {{ form.volatile|field_class:"switch" }}
@@ -9,7 +12,10 @@
 {% if form.show_reversed %}
     <div class="flex items-center justify-between gap-4">
         <label class="min-w-0" for="{{ form.show_reversed.id_for_label }}">
-            <span class="field-label mb-0">Показывать курс наоборот</span>
+            <span class="field-label mb-0 flex items-center gap-1.5">
+                Показывать курс наоборот
+                {% icon "arrows-left-right" "icon w-5 h-5 text-accent" %}
+            </span>
             <span class="muted block text-xs">Например, 357 за $1 вместо $0,0028 за единицу. На итоги не влияет</span>
         </label>
         {{ form.show_reversed|field_class:"switch" }}
