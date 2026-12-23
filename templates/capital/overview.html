@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block title %}
+    Капитал
+{% endblock title %}
+{% block content %}
+    <h1 class="page-title mb-4">Капитал</h1>
+    {% include "includes/capital_tabs.html" %}
+    {% if snapshot %}
+        <a class="btn btn-primary mb-4 w-full sm:w-auto"
+           href="{% url 'capital:snapshot_new' %}">
+            {% icon "plus" "icon w-5 h-5" %}
+            <span>Новая запись</span>
+        </a>
+        {% include "includes/capital_summary.html" %}
+        {% if chart %}
+            <section class="card mt-4">
+                <h2 class="mb-3 text-lg">По датам</h2>
+                <div class="h-[280px] sm:h-[360px]">
+                    <canvas id="capitalChart"></canvas>
+                </div>
+            </section>
+        {% endif %}
+        {% include "includes/capital_groups.html" %}
+    {% else %}
+        {% url "capital:snapshot_new" as new_url %}
+        {% include "includes/empty.html" with text="Запишите, какие у вас активы и где они хранятся: итог посчитается в долларах. Другие валюты и активы сначала добавьте на вкладке «Валюты»" action_url=new_url action_label="Первая запись" %}
+    {% endif %}
+{% endblock content %}
+{% block extrabody %}
+    {% if chart %}
+        {{ chart|json_script:"capital-data" }}
+        <script src="{% static 'js/vendor/chart.umd.min.js' %}"></script>
+        <script src="{% static 'js/vendor/luxon.min.js' %}"></script>
+        <script src="{% static 'js/vendor/chartjs-adapter-luxon.umd.min.js' %}"></script>
+        <script src="{% static 'js/charts.js' %}"></script>
+        <script src="{% static 'js/chart-capital.js' %}"></script>
+    {% endif %}
+    {% if saved %}
+        <script src="{% static 'js/celebrate.js' %}"></script>
+    {% endif %}
+{% endblock extrabody %}

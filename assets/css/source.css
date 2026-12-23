@@ -135,6 +135,9 @@
         --accent: #1a5cad;
         --accent-soft: rgb(26 92 173 / 0.12);
 
+        /* the second line of the pink palette is blue, too close to the accent
+           of this one */
+        --chart-line-2: #12997a;
         --chart-grid: rgb(26 92 173 / 0.1);
         --confetti: #1a5cad #bfdcff #f5b544 #34c9a3 #f08bc7;
 
@@ -211,6 +214,7 @@
         --accent-contrast: #0a1a2e;
         --accent-soft: rgb(142 197 255 / 0.16);
 
+        --chart-line-2: #34c9a3;
         --chart-grid: rgb(214 232 255 / 0.1);
         --chart-tooltip: rgb(10 26 46 / 0.94);
 

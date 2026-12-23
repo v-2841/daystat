@@ -1,0 +1,161 @@
+import re
+from decimal import Decimal
+
+from django import forms
+from django.core.exceptions import ValidationError
+from django.forms.models import BaseInlineFormSet, inlineformset_factory
+
+from capital.models import Asset, Holding, Snapshot
+from capital.quotes import QuoteError, QuoteMissing, get_quote
+
+
+SYMBOL = re.compile(r'[A-Z0-9.^=-]+')
+
+
+class AmountField(forms.DecimalField):
+    """A number as people type it: «1 500 000,5» as well as «1500000.5»."""
+
+    widget = forms.TextInput(attrs={
+        'inputmode': 'decimal',
+        'autocomplete': 'off',
+    })
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = ''.join(value.split()).replace(',', '.')
+        return super().to_python(value)
+
+    def prepare_value(self, value):
+        # the database pads the fraction with zeros
+        if isinstance(value, Decimal):
+            return f'{value.normalize():f}'.replace('.', ',')
+        return value
+
+
+def check_symbol(symbol, user):
+    """The quote of a new asset, or a ValidationError telling what is wrong."""
+    if not SYMBOL.fullmatch(symbol):
+        raise ValidationError('В коде бывают только латинские буквы, '
+                              'цифры и знаки = - . ^')
+    if Asset.objects.filter(user=user, symbol=symbol).exists():
+        raise ValidationError('Такой код уже добавлен')
+    try:
+        quote = get_quote(symbol)
+    except QuoteMissing:
+        raise ValidationError('Yahoo Finance не знает такого кода')
+    except QuoteError:
+        raise ValidationError('Yahoo Finance не отвечает, попробуйте позже')
+    if not quote.is_dollar_pair:
+        raise ValidationError(
+            f'Цена у этого кода в {quote.currency}, а нужна в долларах'
+        )
+    return quote
+
+
+class AssetForm(forms.ModelForm):
+    class Meta:
+        model = Asset
+        fields = ['symbol', 'name', 'volatile']
+        widgets = {
+            'symbol': forms.TextInput(attrs={
+                'placeholder': 'Например, GBPUSD=X',
+                'autocapitalize': 'characters',
+                'autocomplete': 'off',
+                'spellcheck': 'false',
+            }),
+            'name': forms.TextInput(attrs={
+                'placeholder': 'Например, фунт',
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # the saved rates belong to the symbol, so it never changes
+        if self.instance.pk:
+            del self.fields['symbol']
+
+    def clean_symbol(self):
+        symbol = self.cleaned_data['symbol'].upper()
+        quote = check_symbol(symbol, self.instance.user)
+        self.instance.inverted = quote.inverted
+        return symbol
+
+
+class HoldingForm(forms.ModelForm):
+    amount = AmountField(
+        max_digits=20,
+        decimal_places=8,
+        min_value=0,
+        label='Сумма',
+    )
+
+    class Meta:
+        model = Holding
+        fields = ['place', 'kind', 'amount', 'asset']
+
+    def __init__(self, *args, assets, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['asset'].queryset = assets
+        self.fields['asset'].empty_label = 'Валюта'
+        # the rows have no visible labels
+        for field in self.fields.values():
+            field.widget.attrs['aria-label'] = field.label
+        self.fields['place'].widget.attrs['placeholder'] = 'Место'
+        self.fields['amount'].widget.attrs['placeholder'] = 'Сумма'
+
+
+class BaseHoldingFormSet(BaseInlineFormSet):
+    def used_assets(self):
+        return {
+            form.cleaned_data['asset'] for form in self.forms
+            if form.cleaned_data.get('asset')
+            and not form.cleaned_data.get('DELETE')
+        }
+
+    def clean(self):
+        super().clean()
+        if not any(self.errors) and not self.used_assets():
+            raise ValidationError('Добавьте хотя бы одно место')
+
+
+HoldingFormSet = inlineformset_factory(
+    Snapshot,
+    Holding,
+    form=HoldingForm,
+    formset=BaseHoldingFormSet,
+    extra=0,
+)
+
+
+class RatesForm(forms.Form):
+    # a rate may hide while its asset is not used, and a hidden required
+    # field would silently block the submit
+    use_required_attribute = False
+
+    def __init__(self, *args, assets, used, previous, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.assets = [asset for asset in assets if not asset.is_dollar]
+        self.previous = previous
+        for asset in self.assets:
+            self.fields[str(asset.pk)] = AmountField(
+                max_digits=24,
+                decimal_places=12,
+                min_value=Decimal('1e-12'),
+                required=asset in used,
+                label=asset.name,
+            )
+
+    def rows(self):
+        for asset in self.assets:
+            yield {
+                'asset': asset,
+                'field': self[str(asset.pk)],
+                'previous': self.previous.get(asset.pk),
+            }
+
+    def values(self, used):
+        """The rates of the used assets: [(asset, value), …]."""
+        return [
+            (asset, self.cleaned_data[str(asset.pk)])
+            for asset in self.assets if asset in used
+        ]

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}
+    Изменить валюту
+{% endblock title %}
+{% block content %}
+    <div class="mx-auto max-w-md">
+        <h1 class="page-title mb-4">Валюта</h1>
+        {% include "includes/form_errors.html" %}
+        <form method="post" class="card space-y-3">
+            {% csrf_token %}
+            {% if not asset.is_dollar %}<p class="muted text-sm">Код {{ asset.symbol }}</p>{% endif %}
+            <div>
+                <label class="field-label" for="{{ form.name.id_for_label }}">Название</label>
+                {{ form.name|field_class:"field" }}
+            </div>
+            {% include "includes/capital_volatile_switch.html" %}
+            <div class="flex flex-col gap-2 pt-1 sm:flex-row">
+                <button class="btn btn-primary flex-1" type="submit">
+                    {% icon "floppy-disk" "icon w-5 h-5" %}
+                    <span>Сохранить</span>
+                </button>
+                {% if not asset.count and not asset.is_dollar %}
+                    <button class="btn btn-ghost" type="button" data-dialog-open="delete-dialog">
+                        {% icon "trash" "icon w-5 h-5" %}
+                        <span>Удалить</span>
+                    </button>
+                {% endif %}
+            </div>
+            {% if asset.is_dollar %}
+                <p class="muted text-xs">Удалить нельзя: в долларах считаются все итоги.</p>
+            {% elif asset.count %}
+                <p class="muted text-xs">Удалить нельзя: валюта есть в записях, по ней посчитаны прошлые итоги.</p>
+            {% endif %}
+        </form>
+        <a class="btn btn-ghost mt-3 w-full" href="{% url 'capital:assets' %}">
+            {% icon "caret-left" "icon w-5 h-5" %}
+            <span>Все валюты</span>
+        </a>
+    </div>
+    {% if not asset.count and not asset.is_dollar %}
+        <dialog class="glass glass-strong glass-sheen w-[min(24rem,92vw)] p-6 backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+                id="delete-dialog">
+            <h2 class="font-display mb-2 text-lg font-bold">Удалить валюту?</h2>
+            <p class="muted mb-4 text-sm">В записях её нет, итоги не изменятся.</p>
+            <div class="flex gap-2">
+                <button class="btn btn-ghost flex-1" type="button" data-dialog-close>Отмена</button>
+                <form method="post"
+                      class="flex-1"
+                      action="{% url 'capital:asset_delete' asset.pk %}">
+                    {% csrf_token %}
+                    <button class="btn btn-danger w-full" type="submit">Удалить</button>
+                </form>
+            </div>
+        </dialog>
+    {% endif %}
+{% endblock content %}

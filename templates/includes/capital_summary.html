@@ -1,0 +1,43 @@
+{% load ui %}
+<section class="card">
+    <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+            <p class="muted text-sm">Всего на {{ snapshot.date|date:"j E Y" }}</p>
+            <p class="stat-value mt-1">{{ totals.total|usd }}</p>
+        </div>
+        <a class="btn-icon shrink-0"
+           href="{% url 'capital:snapshot_edit' snapshot.pk %}"
+           aria-label="Изменить запись"
+           title="Изменить запись">{% icon "pencil-simple" "icon w-5 h-5" %}</a>
+    </div>
+    <dl class="mt-4 grid grid-cols-2 gap-3">
+        <div>
+            <dt class="muted text-sm">Без волатильных</dt>
+            <dd class="font-display text-strong text-xl font-bold tabular-nums">
+                {{ totals.stable|usd }}
+            </dd>
+        </div>
+        <div>
+            <dt class="muted text-sm">Волатильные</dt>
+            <dd class="font-display text-strong text-xl font-bold tabular-nums">
+                {{ totals.volatile|usd }}
+            </dd>
+        </div>
+    </dl>
+    {% if change %}
+        <div class="rule-soft mt-4 border-t pt-4">
+            <p class="flex items-baseline justify-between gap-3">
+                <span class="muted text-sm">Изменение с {{ change.date|date:"j E Y" }}</span>
+                <span class="font-display text-accent text-xl font-bold tabular-nums">{{ change.total|usd_change }}</span>
+            </p>
+            <p class="mt-1 flex items-baseline justify-between gap-3 text-sm">
+                <span class="muted">Из-за курсов</span>
+                <span class="text-strong font-bold tabular-nums">{{ change.by_rates|usd_change }}</span>
+            </p>
+            <p class="mt-1 flex items-baseline justify-between gap-3 text-sm">
+                <span class="muted">Пополнения и траты</span>
+                <span class="text-strong font-bold tabular-nums">{{ change.by_money|usd_change }}</span>
+            </p>
+        </div>
+    {% endif %}
+</section>

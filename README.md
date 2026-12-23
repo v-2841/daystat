@@ -2,8 +2,8 @@
 
 Daystat is a small personal Django app for tracking daily health and expense
 data. It keeps daily records for weight, calories, and cycle starts, shows
-calendar and chart summaries, and stores expenses sorted into personal
-categories.
+calendar and chart summaries, stores expenses sorted into personal categories,
+and counts all savings in dollars.
 
 The app is built around a daily check-in flow: each date has a single record per
 user, so the diary page can be used as a compact journal for the current day and
@@ -18,10 +18,13 @@ records into calendar markers, predictions, charts, and summary tables.
 - Calendar with recorded values and predicted cycle dates.
 - Analytics with three tabs: weight and calories, cycle length, weekly calories.
 - Expense tracker with personal categories and weekly and monthly summaries.
+- Capital: savings in any currency and crypto, counted in dollars at Yahoo
+  Finance rates, with a history of records.
 - User login, logout, profile editing, and password change pages.
 - A gender setting in the profile: men's profiles hide everything about the
   cycle and use a blue palette instead of the pink one.
-- Django admin for users, `Daystat`, `Expense`, and expense categories.
+- Django admin for users, `Daystat`, `Expense`, expense categories, and capital
+  records.
 
 ## Functional Overview
 
@@ -105,11 +108,39 @@ expenses with neither stay «Без категории». A period of such bare
 amounts only gets no breakdown. Every period opens a page with all its
 expenses, so older records can be fixed too.
 
+### Capital
+
+The section at `/capital/` answers how much money there is in total, in
+dollars. A record is made for the current day, one a day, and lists the places
+where money is kept: a name, a kind (cash, bank, crypto, other, owed to the
+user, owed by the user), an amount, and a currency. Debts of the user are
+entered as positive amounts and subtracted from the total.
+
+A new record starts as a copy of the latest one, so only the changed amounts
+need an edit. The rates are left empty on purpose, with the previous ones shown
+next to them: an old rate saved by mistake would spoil the total. The
+«Получить курсы» button fills in the current ones from Yahoo Finance, and every
+rate can be corrected by hand. The rates are stored with the record, so old
+totals never change. An old record can be edited, but neither its date nor the
+button is there: the current rates have nothing to do with it.
+
+Currencies are added on the «Валюты» tab by their Yahoo Finance symbol, without
+touching the code: `EURUSD=X`, `USDRUB=X`, `BTC-USD`. The symbol is checked on
+the spot. It has to be priced in dollars or in units per dollar; which of the
+two is detected automatically. The dollar is always in the list. A currency
+marked as volatile is counted separately, and one used in records cannot be
+deleted.
+
+The page shows the total, the total without the volatile assets, a subtotal for
+every kind, and a chart over all records. The change since the previous record
+is split in two: what the old amounts gained or lost because of the rates, and
+the rest, which is money added or spent.
+
 ### User Account
 
 The app uses Django authentication with a custom user model, `users.User`.
 Logged-in users can update their profile, change password, and keep their day
-statistics and expenses separated from other users' data.
+statistics, expenses, and capital separated from other users' data.
 
 The profile has a gender setting, female by default. It switches two things:
 men do not see anything about the menstrual cycle, and the interface uses a
@@ -123,6 +154,7 @@ switching back to female brings it all back.
 - SQLite
 - Tailwind CSS 4 via `django-tailwind-cli` (standalone binary, no Node.js)
 - Chart.js with the Luxon adapter for charts, self-hosted
+- `yfinance` for exchange rates, loaded on first use because it brings pandas
 - Phosphor duotone icons as a single SVG sprite
 - Self-hosted Nunito and Comfortaa fonts
 - Poetry for dependency management
@@ -231,6 +263,10 @@ docker compose logs -f app
 - `/expenses/weeks/<year>/<week>/`, `/expenses/months/<year>/<month>/` - all
   expenses of an ISO week or a month.
 - `/expenses/categories/` - the user's expense categories.
+- `/capital/` - the latest capital record and the chart.
+- `/capital/records/`, `/capital/records/new/`, `/capital/records/<id>/` - all
+  capital records, a new one, and one record.
+- `/capital/assets/` - the user's currencies and assets.
 - `/auth/login/`, `/auth/logout/` - sign in and out.
 - `/auth/profile_edit/` - profile, including gender.
 - `/auth/password_change/` - password change.
@@ -258,7 +294,8 @@ is generated and therefore not tracked by Git.
   the same. Charts and the confetti read their colors from CSS custom
   properties, so they follow the palette too.
 - Navigation is a glass header on wide screens and a bottom tab bar on narrow
-  ones.
+  ones. The capital section is rarely needed, so it is not in the bar: on a
+  phone it opens from the home page.
 - The calendar is a server-rendered month grid: weight and calories are shown
   inside the cells at every width, cycle days are marked with dots, and a tap
   opens a detail sheet.
@@ -329,6 +366,24 @@ poetry check
 - category (optional; cleared when the category is deleted)
 - note
 - created timestamp
+
+The `capital` app keeps its own models. `Asset` is a currency or another asset
+of a user:
+
+- Yahoo Finance symbol, unique per user (`USD` for the dollar itself)
+- name
+- inverted flag: the rate is in units per dollar, as for `USDRUB=X`
+- volatile flag
+
+`Snapshot` is a capital record, one per user and date; the date is set to the
+current day on creation. It owns:
+
+- `Holding` rows: place, kind, asset, amount (never negative, a debt is told by
+  its kind)
+- `Rate` rows: the rate of every asset used in the record
+
+The database itself refuses an amount below zero and a rate that is not above
+zero, so the admin cannot save them either.
 
 ## Upgrading a Database From Before the Custom User Model
 

@@ -1,0 +1,27 @@
+{% load ui %}
+{# a removed row stays hidden when the form comes back with errors #}
+<div class="rule-soft border-t py-3 first:border-t-0"
+     data-holding
+     {% if row.DELETE.value %}hidden{% endif %}>
+    {{ row.id }}
+    <div class="hidden">{{ row.DELETE }}</div>
+    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.75rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_8rem_8.5rem_6rem_2.75rem]">
+        {{ row.place|field_class:"field col-span-2 px-3 py-2.5 sm:col-span-1" }}
+        {{ row.amount|field_class:"field px-3 py-2.5 tabular-nums" }}
+        {{ row.asset|field_class:"field col-span-2 px-2 py-2.5 sm:col-span-1" }}
+        {{ row.kind|field_class:"field min-w-[8.75rem] px-2 py-1.5 sm:min-w-0 sm:py-2.5" }}
+        <span class="muted col-span-2 text-end text-sm tabular-nums sm:col-span-1"
+              data-holding-dollars></span>
+        {# last for the Tab key, next to the place on a phone #}
+        <button type="button"
+                class="btn-icon col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto"
+                data-holding-remove
+                aria-label="Убрать место"
+                title="Убрать место">{% icon "x" "icon w-5 h-5" %}</button>
+    </div>
+    {% for field in row.visible_fields %}
+        {% for error in field.errors %}
+            <p class="mt-1 text-sm font-semibold text-[var(--status-alert)]">{{ field.label }}: {{ error }}</p>
+        {% endfor %}
+    {% endfor %}
+</div>

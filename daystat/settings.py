@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     'django_tailwind_cli',
     'core.apps.CoreConfig',
     'daystats.apps.DaystatsConfig',
+    'capital.apps.CapitalConfig',
     'users.apps.UsersConfig',
 ]
 

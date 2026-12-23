@@ -3,12 +3,14 @@
      aria-label="Основная навигация">
     <div class="glass glass-strong glass-sheen safe-bottom mx-auto flex max-w-md items-stretch gap-1 p-1.5">
         {% for item in nav_items %}
-            <a class="tab-link"
-               href="{{ item.url }}"
-               {% if item.active %}aria-current="page"{% endif %}>
-                {% icon item.icon "icon w-6 h-6" %}
-                <span>{{ item.short|default:item.label }}</span>
-            </a>
+            {% if item.short %}
+                <a class="tab-link"
+                   href="{{ item.url }}"
+                   {% if item.active %}aria-current="page"{% endif %}>
+                    {% icon item.icon "icon w-6 h-6" %}
+                    <span>{{ item.short }}</span>
+                </a>
+            {% endif %}
         {% endfor %}
     </div>
 </nav>

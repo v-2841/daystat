@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block title %}
+    Валюты и активы
+{% endblock title %}
+{% block content %}
+    <h1 class="page-title mb-4">Капитал</h1>
+    {% include "includes/capital_tabs.html" %}
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
+        <section class="card">
+            <h2 class="mb-3 text-lg">Новая валюта или актив</h2>
+            {% include "includes/form_errors.html" %}
+            <form method="post"
+                  class="space-y-3"
+                  id="asset-form"
+                  data-check-url="{% url 'capital:asset_check_api' %}">
+                {% csrf_token %}
+                <div>
+                    <label class="field-label" for="{{ form.symbol.id_for_label }}">Код Yahoo Finance</label>
+                    {{ form.symbol|field_class:"field" }}
+                    <p class="muted mt-1 text-xs" id="asset-check" role="status">
+                        Как на finance.yahoo.com. Цена должна быть в долларах: EURUSD=X, USDRUB=X, BTC-USD
+                    </p>
+                </div>
+                <div>
+                    <label class="field-label" for="{{ form.name.id_for_label }}">Название</label>
+                    {{ form.name|field_class:"field" }}
+                </div>
+                {% include "includes/capital_volatile_switch.html" %}
+                <button class="btn btn-primary w-full" type="submit">
+                    {% icon "plus" "icon w-5 h-5" %}
+                    <span>Добавить</span>
+                </button>
+            </form>
+        </section>
+        <section class="card p-0 sm:p-0">
+            <h2 class="px-5 pt-5 text-lg">Мои валюты</h2>
+            <div class="mt-3">
+                {% for asset in assets %}
+                    <a class="list-row" href="{% url 'capital:asset_edit' asset.pk %}">
+                        <span class="min-w-0">
+                            <span class="font-display text-strong block truncate font-bold">{{ asset.name }}</span>
+                            <span class="muted block text-xs">{{ asset.symbol }}</span>
+                        </span>
+                        <span class="flex shrink-0 items-center gap-3">
+                            {% if asset.volatile %}<span class="badge badge-warn">волатильный</span>{% endif %}
+                            <span class="text-accent">{% icon "pencil-simple" "icon w-4 h-4" %}</span>
+                        </span>
+                    </a>
+                {% endfor %}
+            </div>
+            <div class="h-5"></div>
+        </section>
+    </div>
+{% endblock content %}
+{% block extrabody %}
+    <script src="{% static 'js/capital-assets.js' %}"></script>
+{% endblock extrabody %}

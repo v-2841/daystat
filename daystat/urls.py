@@ -6,5 +6,6 @@ from django.urls import include, path
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('auth/', include('users.urls')),
+    path('capital/', include('capital.urls')),
     path('', include('daystats.urls')),
 ] + debug_toolbar_urls()

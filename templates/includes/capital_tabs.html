@@ -1,0 +1,13 @@
+<nav class="mb-4 -mx-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
+    <div class="segment w-max">
+        <a class="segment-item"
+           href="{% url 'capital:overview' %}"
+           {% if tab == "overview" %}aria-current="page"{% endif %}>Сейчас</a>
+        <a class="segment-item"
+           href="{% url 'capital:snapshots' %}"
+           {% if tab == "snapshots" %}aria-current="page"{% endif %}>Записи</a>
+        <a class="segment-item"
+           href="{% url 'capital:assets' %}"
+           {% if tab == "assets" %}aria-current="page"{% endif %}>Валюты</a>
+    </div>
+</nav>

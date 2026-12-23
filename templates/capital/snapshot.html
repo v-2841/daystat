@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load ui %}
+{% block title %}
+    Капитал на {{ snapshot.date|date:"j E Y" }}
+{% endblock title %}
+{% block content %}
+    <h1 class="page-title mb-4">Капитал</h1>
+    {% include "includes/capital_tabs.html" %}
+    {% include "includes/capital_summary.html" %}
+    {% include "includes/capital_groups.html" %}
+    <a class="btn btn-ghost mt-4 w-full sm:w-auto"
+       href="{% url 'capital:snapshots' %}">
+        {% icon "caret-left" "icon w-5 h-5" %}
+        <span>Все записи</span>
+    </a>
+{% endblock content %}

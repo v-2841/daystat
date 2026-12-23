@@ -1,3 +1,5 @@
+from decimal import ROUND_HALF_UP, Decimal
+
 from django import template
 from django.templatetags.static import static
 from django.utils.html import format_html
@@ -47,3 +49,32 @@ def money(value):
     except (TypeError, ValueError):
         return value
     return mark_safe(f'{value:,}'.replace(',', '&#8239;'))
+
+
+def group_digits(number):
+    return number.replace(',', '\u202f').replace('.', ',')
+
+
+def whole(value):
+    """Rounds a half up, as the scripts do: round() makes 0.5 a zero."""
+    return int(value.quantize(Decimal(1), ROUND_HALF_UP))
+
+
+@register.filter
+def usd(value):
+    """Whole dollars: «$12 345», «−$300»."""
+    value = whole(value)
+    sign = '−' if value < 0 else ''
+    return f'{sign}${group_digits(f"{abs(value):,}")}'
+
+
+@register.filter
+def usd_change(value):
+    """Whole dollars with the sign always shown: «+$1 250»."""
+    return f'+{usd(value)}' if whole(value) > 0 else usd(value)
+
+
+@register.filter
+def quantity(value):
+    """A decimal without padding zeros: «1 500 000», «0,05»."""
+    return group_digits(f'{value.normalize():,f}')

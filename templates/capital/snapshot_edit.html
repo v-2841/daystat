@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load static ui %}
+{% block title %}
+    Капитал на {% if snapshot.pk %}{{ snapshot.date|date:"j E Y" }}{% else %}сегодня{% endif %}
+{% endblock title %}
+{% block content %}
+    {% if snapshot.pk %}
+        <h1 class="page-title mb-4">Капитал на {{ snapshot.date|date:"j E Y" }}</h1>
+    {% else %}
+        <h1 class="page-title">Капитал на сегодня</h1>
+        <p class="muted mb-4">{{ snapshot.date|date:"j E Y" }}</p>
+    {% endif %}
+    {% if holdings.total_error_count or rates.errors %}
+        <div class="alert alert-error mb-3">
+            {% for error in holdings.non_form_errors %}<p>{{ error }}</p>{% endfor %}
+            {% if rates.errors %}<p>Проверьте курсы: ошибки подписаны под полями</p>{% endif %}
+            {% if holdings.total_error_count and not holdings.non_form_errors %}<p>Проверьте места: ошибки подписаны под строками</p>{% endif %}
+        </div>
+    {% endif %}
+    <form method="post"
+          class="space-y-4"
+          id="snapshot-form"
+          data-rates-url="{% url 'capital:rates_api' %}">
+        {% csrf_token %}
+        {{ holdings.management_form }}
+        <section class="card">
+            <h2 class="text-lg">Где и сколько</h2>
+            <div class="mt-2" id="holdings">
+                {% for row in holdings %}
+                    {% include "includes/capital_holding.html" %}
+                {% endfor %}
+            </div>
+            <button type="button" class="btn btn-ghost mt-2" id="holding-add">
+                {% icon "plus" "icon w-5 h-5" %}
+                <span>Добавить место</span>
+            </button>
+            <p class="muted mt-3 text-xs">
+                Нужной валюты нет в списке? Сначала добавьте её на вкладке
+                <a class="text-accent font-bold" href="{% url 'capital:assets' %}">Валюты</a>
+            </p>
+        </section>
+        <section class="card" id="rates">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg">Курсы</h2>
+                {# the current rates have nothing to do with an old record #}
+                {% if not snapshot.pk %}
+                    <button type="button" class="btn btn-ghost" id="rates-load">
+                        {% icon "arrows-clockwise" "icon w-5 h-5" %}
+                        <span>Получить курсы</span>
+                    </button>
+                {% endif %}
+            </div>
+            <p class="alert alert-error mt-3 empty:hidden"
+               id="rates-status"
+               role="status"></p>
+            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {% for row in rates.rows %}
+                    <div data-rate="{{ row.asset.pk }}">
+                        <label class="field-label" for="{{ row.field.id_for_label }}">
+                            {{ row.asset.name }}, <span class="muted">{{ row.asset.rate_unit }}</span>
+                        </label>
+                        {{ row.field|field_class:"field tabular-nums" }}
+                        <p class="muted mt-1 text-xs tabular-nums">
+                            <span data-rate-note></span>
+                            {% if row.previous %}<span>В прошлый раз {{ row.previous|quantity }}</span>{% endif %}
+                        </p>
+                        {% for error in row.field.errors %}
+                            <p class="mt-1 text-sm font-semibold text-[var(--status-alert)]">{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+        <section class="card">
+            <div class="flex items-baseline justify-between gap-3">
+                <span class="muted text-sm">Всего</span>
+                <span class="font-display text-strong text-2xl font-bold tabular-nums"
+                      id="total-all">—</span>
+            </div>
+            <div class="mt-1 flex items-baseline justify-between gap-3">
+                <span class="muted text-sm">Без волатильных</span>
+                <span class="font-display text-strong text-lg font-bold tabular-nums"
+                      id="total-stable">—</span>
+            </div>
+            <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+                <button class="btn btn-primary flex-1" type="submit">
+                    {% icon "floppy-disk" "icon w-5 h-5" %}
+                    <span>Сохранить</span>
+                </button>
+                {% if snapshot.pk %}
+                    <button class="btn btn-ghost" type="button" data-dialog-open="delete-dialog">
+                        {% icon "trash" "icon w-5 h-5" %}
+                        <span>Удалить</span>
+                    </button>
+                {% endif %}
+            </div>
+        </section>
+    </form>
+    <template id="holding-template">
+        {% include "includes/capital_holding.html" with row=holdings.empty_form %}
+    </template>
+    {% if snapshot.pk %}
+        <dialog class="glass glass-strong glass-sheen w-[min(24rem,92vw)] p-6 backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+                id="delete-dialog">
+            <h2 class="font-display mb-2 text-lg font-bold">Удалить запись?</h2>
+            <p class="muted mb-4 text-sm">Это действие нельзя отменить.</p>
+            <div class="flex gap-2">
+                <button class="btn btn-ghost flex-1" type="button" data-dialog-close>Отмена</button>
+                <form method="post"
+                      class="flex-1"
+                      action="{% url 'capital:snapshot_delete' snapshot.pk %}">
+                    {% csrf_token %}
+                    <button class="btn btn-danger w-full" type="submit">Удалить</button>
+                </form>
+            </div>
+        </dialog>
+    {% endif %}
+{% endblock content %}
+{% block extrabody %}
+    {{ assets|json_script:"capital-assets" }}
+    <script src="{% static 'js/capital-form.js' %}"></script>
+{% endblock extrabody %}

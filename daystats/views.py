@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from capital.models import Snapshot
 from daystats.forms import DaystatForm, ExpenseCategoryForm, ExpenseForm
 from daystats.models import Daystat, Expense, ExpenseCategory, alphabetical
 
@@ -299,6 +300,7 @@ def home(request):
         'period_day': get_period_day(user, today_date),
         'next_period': get_next_period_summary(user),
         'week_expenses': week_expenses,
+        'last_snapshot': Snapshot.objects.filter(user=user).first(),
     }
     return render(request, 'daystats/home.html', context)
 
