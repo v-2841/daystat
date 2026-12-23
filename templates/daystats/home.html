@@ -15,8 +15,8 @@
             <p class="muted text-sm sm:text-base">{{ today_display }}</p>
         </div>
     </section>
-    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4" data-stagger>
-        <a class="card hover-lift col-span-2 flex items-center gap-4 lg:col-span-4"
+    <section class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3" data-stagger>
+        <a class="card hover-lift col-span-2 flex items-center gap-4 lg:col-span-3"
            href="{% url 'daystats:day' %}">
             <span class="icon-plate h-12 w-12">{% icon "notebook" "icon w-7 h-7" %}</span>
             <span class="min-w-0 flex-1">
@@ -80,22 +80,8 @@
                 <span class="stat-value text-2xl sm:text-2xl">{{ week_expenses|money }}</span>
             </span>
             <span>
-                <span class="font-display text-strong block text-lg font-bold">Расходы</span>
-                <span class="muted block text-sm">С начала недели</span>
-            </span>
-        </a>
-        <a class="card hover-lift col-span-2 flex flex-col gap-3 lg:col-span-1"
-           href="{% url 'capital:overview' %}">
-            <span class="icon-plate h-11 w-11">{% icon "coins" "icon w-6 h-6" %}</span>
-            <span>
-                <span class="font-display text-strong block text-lg font-bold">Капитал</span>
-                <span class="muted block text-sm">
-                    {% if last_snapshot %}
-                        Запись от {{ last_snapshot.date|date:"j E Y" }}
-                    {% else %}
-                        Все накопления
-                    {% endif %}
-                </span>
+                <span class="font-display text-strong block text-lg font-bold">Финансы</span>
+                <span class="muted block text-sm">Расходы с начала недели</span>
             </span>
         </a>
     </section>

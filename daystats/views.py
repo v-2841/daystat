@@ -11,7 +11,6 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from capital.models import Snapshot
 from daystats.forms import DaystatForm, ExpenseCategoryForm, ExpenseForm
 from daystats.models import Daystat, Expense, ExpenseCategory, alphabetical
 
@@ -300,7 +299,6 @@ def home(request):
         'period_day': get_period_day(user, today_date),
         'next_period': get_next_period_summary(user),
         'week_expenses': week_expenses,
-        'last_snapshot': Snapshot.objects.filter(user=user).first(),
     }
     return render(request, 'daystats/home.html', context)
 
@@ -456,6 +454,12 @@ def calendar(request):
     return render(request, 'daystats/calendar.html', context)
 
 
+def average(values):
+    """The mean of the recorded values, None when there are none."""
+    recorded = [value for value in values if value]
+    return sum(recorded) / len(recorded) if recorded else None
+
+
 @login_required
 def analytics(request):
     tab = request.GET.get('tab', 'trends')
@@ -468,22 +472,25 @@ def analytics(request):
     if tab == 'weeks':
         daystats = (
             Daystat.objects
-            .filter(user=request.user, calories__gt=0)
-            .values_list('date', 'calories')
+            .filter(user=request.user)
+            .values_list('date', 'weight', 'calories')
         )
 
         # grouped by ISO year and week, so a week spanning the new year
         # stays one row instead of splitting into «week 52» and «week 0»
         buckets = defaultdict(list)
-        for date, calories in daystats:
-            iso = date.isocalendar()
-            buckets[(iso.year, iso.week)].append(calories)
+        for date, weight, calories in daystats:
+            # a day may hold only the start of a cycle
+            if weight or calories:
+                iso = date.isocalendar()
+                buckets[(iso.year, iso.week)].append((weight, calories))
 
         data = defaultdict(dict)
         for (year, week) in sorted(buckets, reverse=True):
-            values = buckets[(year, week)]
+            weights, calories = zip(*buckets[(year, week)])
             data[year][week] = {
-                'avg_calories': sum(values) / len(values),
+                'avg_weight': average(weights),
+                'avg_calories': average(calories),
             }
         context['data'] = dict(data)
     return render(request, 'daystats/analytics.html', context)

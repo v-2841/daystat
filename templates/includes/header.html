@@ -13,7 +13,7 @@
         {% if request.user.is_authenticated %}
             <div class="ms-auto hidden items-center gap-1 lg:flex">
                 {% for item in nav_items %}
-                    <a class="nav-link px-3"
+                    <a class="nav-link"
                        href="{{ item.url }}"
                        {% if item.active %}aria-current="page"{% endif %}>
                         {% icon item.icon "icon w-5 h-5" %}
@@ -38,7 +38,7 @@
                             data-menu-button
                             aria-label="Меню профиля"
                             aria-expanded="false">{% icon "user-circle" "icon w-6 h-6" %}</button>
-                    <div class="glass glass-strong glass-sheen absolute end-0 top-full z-50 mt-2 hidden w-56 origin-top-right p-2"
+                    <div class="glass glass-solid glass-sheen absolute end-0 top-full z-50 mt-2 hidden w-56 origin-top-right p-2"
                          data-menu-panel>
                         <div class="px-3 pb-2 pt-1">
                             <div class="font-display text-strong text-sm font-bold">

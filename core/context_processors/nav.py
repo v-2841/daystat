@@ -5,11 +5,8 @@ NAV_ITEMS = (
     ('daystats:home', 'Главная', 'Главная', 'house'),
     ('daystats:day', 'Дневник', 'День', 'notebook'),
     ('daystats:calendar', 'Календарь', 'Календарь', 'calendar-dots'),
-    ('daystats:analytics', 'Аналитика', 'Графики', 'chart-line-up'),
-    ('daystats:expenses', 'Расходы', 'Расходы', 'wallet'),
-    # no short label, so it is not in the bottom bar of a phone: the section is
-    # opened rarely, and the home page has a tile for it
-    ('capital:overview', 'Капитал', '', 'coins'),
+    ('daystats:analytics', 'Аналитика', 'Аналитика', 'chart-line-up'),
+    ('daystats:expenses', 'Финансы', 'Финансы', 'wallet'),
 )
 # url names that should highlight a nav item they do not own
 NAV_ALIASES = {
@@ -31,8 +28,9 @@ def nav(request):
     match = request.resolver_match
     current = match.view_name if match else ''
     current = NAV_ALIASES.get(current, current)
+    # the capital section is a tab of the finances
     if current.startswith('capital:'):
-        current = 'capital:overview'
+        current = 'daystats:expenses'
 
     items = [
         {

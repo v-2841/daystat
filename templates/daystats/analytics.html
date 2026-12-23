@@ -9,7 +9,7 @@
         <div class="segment w-max">
             <a class="segment-item"
                href="?tab=trends"
-               {% if tab == 'trends' %}aria-current="page"{% endif %}>Вес и калории</a>
+               {% if tab == 'trends' %}aria-current="page"{% endif %}>Графики</a>
             {% if user.tracks_cycle %}
                 <a class="segment-item"
                    href="?tab=cycle"
@@ -38,7 +38,7 @@
                            autocomplete="off">
                     <label class="segment-item" for="caloriesButton">Калории</label>
                 </div>
-                <div class="ms-auto -mx-1 max-w-full overflow-x-auto px-1 pb-1">
+                <div class="-mx-1 max-w-full overflow-x-auto px-1 pb-1 sm:ms-auto">
                     <div class="segment w-max" role="group" aria-label="Период">
                         <input class="sr-only"
                                type="radio"
@@ -101,6 +101,7 @@
                         <thead>
                             <tr>
                                 <th>Неделя</th>
+                                <th class="text-end">Средний вес</th>
                                 <th class="text-end">Средние калории</th>
                             </tr>
                         </thead>
@@ -108,7 +109,12 @@
                             {% for week, item in weeks.items %}
                                 <tr>
                                     <td>{{ week }}</td>
-                                    <td class="text-end font-bold tabular-nums">{{ item.avg_calories|floatformat:0 }} ккал</td>
+                                    <td class="text-end font-bold tabular-nums">
+                                        {% if item.avg_weight %}{{ item.avg_weight|floatformat:1 }} кг{% else %}—{% endif %}
+                                    </td>
+                                    <td class="text-end font-bold tabular-nums">
+                                        {% if item.avg_calories %}{{ item.avg_calories|floatformat:0 }} ккал{% else %}—{% endif %}
+                                    </td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -117,14 +123,21 @@
                         {% for week, item in weeks.items %}
                             <div class="list-row">
                                 <span class="muted text-sm">Неделя {{ week }}</span>
-                                <span class="font-display text-strong font-bold tabular-nums">{{ item.avg_calories|floatformat:0 }} ккал</span>
+                                <span class="font-display text-strong flex shrink-0 text-end font-bold tabular-nums">
+                                    <span class="w-20">
+                                        {% if item.avg_weight %}{{ item.avg_weight|floatformat:1 }} кг{% else %}—{% endif %}
+                                    </span>
+                                    <span class="w-28">
+                                        {% if item.avg_calories %}{{ item.avg_calories|floatformat:0 }} ккал{% else %}—{% endif %}
+                                    </span>
+                                </span>
                             </div>
                         {% endfor %}
                     </div>
                     <div class="h-5"></div>
                 </div>
             {% empty %}
-                {% include "includes/empty.html" with text="Пока нет записей с калориями" %}
+                {% include "includes/empty.html" with text="Пока нет записей с весом или калориями" %}
             {% endfor %}
         </section>
     {% endif %}

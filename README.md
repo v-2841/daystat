@@ -16,7 +16,8 @@ records into calendar markers, predictions, charts, and summary tables.
 - Home screen with tiles for every section.
 - Daily page for weight, calories, and cycle start tracking.
 - Calendar with recorded values and predicted cycle dates.
-- Analytics with three tabs: weight and calories, cycle length, weekly calories.
+- Analytics with three tabs: weight and calorie charts, cycle length, weekly
+  averages.
 - Expense tracker with personal categories and weekly and monthly summaries.
 - Capital: savings in any currency and crypto, counted in dollars at Yahoo
   Finance rates, with a history of records.
@@ -54,7 +55,7 @@ shows weight and calories only: no cycle markers, predictions, or legend.
 
 ### Analytics
 
-Charts and summaries live on one page with tabs. The weight and calories tab
+Charts and summaries live on one page with tabs. The charts tab
 lets the user switch between metrics and time ranges: week, month, six months,
 year, and five years. Longer ranges smooth the
 data with the same moving-average helper used by the chart API, so long-term
@@ -75,13 +76,13 @@ The cycle tab compares completed cycle lengths with smoothed weight
 over the full available history. Cycle length points are plotted on the date of
 the next cycle start, because that is when the previous cycle length becomes
 known. The tab and its chart API are available to women only; for men
-`?tab=cycle` falls back to the weight and calories tab.
+`?tab=cycle` falls back to the charts tab.
 
 ### Weekly Summary
 
-The weekly tab groups records by ISO year and week, then shows average calories
-for each week that has recorded calorie data. ISO numbering keeps a week that
-spans the new year as a single row.
+The weekly tab groups records by ISO year and week, then shows the average weight
+and the average calories of each week that has either. ISO numbering keeps a
+week that spans the new year as a single row.
 
 ### Expenses
 
@@ -304,8 +305,8 @@ is generated and therefore not tracked by Git.
   the same. Charts and the confetti read their colors from CSS custom
   properties, so they follow the palette too.
 - Navigation is a glass header on wide screens and a bottom tab bar on narrow
-  ones. The capital section is rarely needed, so it is not in the bar: on a
-  phone it opens from the home page.
+  ones. Expenses and capital share one item there, «Финансы», and are tabs of
+  that section.
 - The calendar is a server-rendered month grid: weight and calories are shown
   inside the cells at every width, cycle days are marked with dots, and a tap
   opens a detail sheet.

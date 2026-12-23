@@ -1,16 +1,20 @@
+{# tighter on a phone, so that all five tabs fit without scrolling #}
 <nav class="mb-4 -mx-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
-    <div class="segment w-max">
-        <a class="segment-item"
+    <div class="segment w-max gap-0.5 sm:gap-1">
+        <a class="segment-item px-2 sm:px-3.5"
            href="{% url 'daystats:expenses' %}"
-           {% if tab == "list" %}aria-current="page"{% endif %}>Лента</a>
-        <a class="segment-item"
+           {% if tab == "list" %}aria-current="page"{% endif %}>Расходы</a>
+        <a class="segment-item px-2 sm:px-3.5"
            href="{% url 'daystats:expenses_weeks' %}"
-           {% if tab == "weeks" %}aria-current="page"{% endif %}>По неделям</a>
-        <a class="segment-item"
+           {% if tab == "weeks" %}aria-current="page"{% endif %}>Недели</a>
+        <a class="segment-item px-2 sm:px-3.5"
            href="{% url 'daystats:expenses_months' %}"
-           {% if tab == "months" %}aria-current="page"{% endif %}>По месяцам</a>
-        <a class="segment-item"
+           {% if tab == "months" %}aria-current="page"{% endif %}>Месяцы</a>
+        <a class="segment-item px-2 sm:px-3.5"
            href="{% url 'daystats:expense_categories' %}"
            {% if tab == "categories" %}aria-current="page"{% endif %}>Категории</a>
+        <a class="segment-item px-2 sm:px-3.5"
+           href="{% url 'capital:overview' %}"
+           {% if tab == "capital" %}aria-current="page"{% endif %}>Капитал</a>
     </div>
 </nav>
