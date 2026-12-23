@@ -32,7 +32,7 @@
                 {% for rate in totals.rates %}
                     <div class="list-row">
                         <span class="min-w-0 wrap-anywhere">{{ rate.asset.name }}</span>
-                        <span class="text-strong shrink-0 font-bold tabular-nums">{{ rate.value|quantity }} {{ rate.asset.rate_unit }}</span>
+                        <span class="text-strong shrink-0 font-bold tabular-nums">{{ rate.shown|quantity }} {{ rate.asset.rate_unit }}</span>
                     </div>
                 {% endfor %}
             </div>

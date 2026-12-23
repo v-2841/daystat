@@ -5,6 +5,7 @@
 
     const symbol = form.querySelector('[name="symbol"]');
     const volatile = form.querySelector('[name="volatile"]');
+    const reversed = form.querySelector('[name="show_reversed"]');
     const note = document.getElementById("asset-check");
     let pending = null;
 
@@ -22,7 +23,9 @@
             })
             .then((data) => {
                 note.textContent = data.error || data.found;
-                if (!data.error) volatile.checked = Boolean(data.volatile);
+                if (data.error) return;
+                volatile.checked = data.volatile;
+                reversed.checked = data.reversed;
             })
             .catch((error) => {
                 if (error.name === "AbortError") return;

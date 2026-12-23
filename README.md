@@ -131,6 +131,11 @@ two is detected automatically. The dollar is always in the list. A currency
 marked as volatile is counted separately, and one used in records cannot be
 deleted.
 
+A currency can show its rate the other way round: 357 AMD for a dollar instead
+of $0.0028 for a dram. The form takes the rate the same way, while the database
+keeps it as Yahoo Finance quotes it, so the totals stay the same. The switch is
+suggested for a rate below one.
+
 The page shows the total, the total without the volatile assets, a subtotal for
 every kind, and a chart over all records. The kinds, the places within them,
 the currencies of one place, and the rates go in alphabetical order, in the form
@@ -375,6 +380,7 @@ of a user:
 - Yahoo Finance symbol, unique per user (`USD` for the dollar itself)
 - name
 - inverted flag: the rate is in units per dollar, as for `USDRUB=X`
+- show reversed flag: the pages show one divided by the rate
 - volatile flag
 
 `Snapshot` is a capital record, one per user and date; the date is set to the

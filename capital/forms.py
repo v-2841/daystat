@@ -56,7 +56,7 @@ def check_symbol(symbol, user):
 class AssetForm(forms.ModelForm):
     class Meta:
         model = Asset
-        fields = ['symbol', 'name', 'volatile']
+        fields = ['symbol', 'name', 'volatile', 'show_reversed']
         widgets = {
             'symbol': forms.TextInput(attrs={
                 'placeholder': 'Например, GBPUSD=X',
@@ -74,6 +74,8 @@ class AssetForm(forms.ModelForm):
         # the saved rates belong to the symbol, so it never changes
         if self.instance.pk:
             del self.fields['symbol']
+        if self.instance.is_dollar:
+            del self.fields['show_reversed']
 
     def clean_symbol(self):
         symbol = self.cleaned_data['symbol'].upper()
@@ -143,7 +145,7 @@ class RatesForm(forms.Form):
     # field would silently block the submit
     use_required_attribute = False
 
-    def __init__(self, *args, assets, used, previous, **kwargs):
+    def __init__(self, *args, assets, used, saved, previous, **kwargs):
         super().__init__(*args, **kwargs)
         self.assets = sorted(
             (asset for asset in assets if not asset.is_dollar),
@@ -151,10 +153,13 @@ class RatesForm(forms.Form):
         )
         self.previous = previous
         for asset in self.assets:
+            if asset.pk in saved:
+                self.initial[str(asset.pk)] = asset.shown_rate(saved[asset.pk])
             self.fields[str(asset.pk)] = AmountField(
                 max_digits=24,
                 decimal_places=12,
-                min_value=Decimal('1e-12'),
+                # reversed, it still has to fit into the database
+                min_value=Decimal('1e-11'),
                 required=asset in used,
                 label=asset.name,
             )
@@ -164,12 +169,13 @@ class RatesForm(forms.Form):
             yield {
                 'asset': asset,
                 'field': self[str(asset.pk)],
-                'previous': self.previous.get(asset.pk),
+                'previous': asset.pk in self.previous
+                and asset.shown_rate(self.previous[asset.pk]),
             }
 
     def values(self, used):
-        """The rates of the used assets: [(asset, value), …]."""
+        """The rates of the used assets to store: [(asset, value), …]."""
         return [
-            (asset, self.cleaned_data[str(asset.pk)])
+            (asset, asset.stored_rate(self.cleaned_data[str(asset.pk)]))
             for asset in self.assets if asset in used
         ]

@@ -15,7 +15,8 @@ class RateInline(admin.TabularInline):
 
 @admin.register(Asset)
 class AssetAdmin(admin.ModelAdmin):
-    list_display = ['name', 'symbol', 'user', 'inverted', 'volatile']
+    list_display = ['name', 'symbol', 'user', 'inverted', 'show_reversed',
+                    'volatile']
     list_filter = ['user', 'volatile']
 
 

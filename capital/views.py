@@ -130,9 +130,7 @@ def edit_snapshot(request, current, source=None):
         # a new snapshot only hints at the old rates: saved by mistake,
         # they would lie
         previous=snapshot_rates(source) if source else {},
-        initial={} if is_new else {
-            str(pk): value for pk, value in snapshot_rates(current).items()
-        },
+        saved={} if is_new else snapshot_rates(current),
     )
 
     # both are checked, to show every mistake at once
@@ -159,7 +157,7 @@ def edit_snapshot(request, current, source=None):
         'assets': {
             asset.pk: {
                 'dollar': asset.is_dollar,
-                'inverted': asset.inverted,
+                'perDollar': asset.shown_per_dollar,
                 'volatile': asset.volatile,
             }
             for asset in assets
@@ -210,7 +208,9 @@ def rates_api(request):
         quote = quotes[asset.symbol]
         if isinstance(quote, Quote):
             rates[asset.pk] = {
-                'value': AmountField().prepare_value(quote.price),
+                'value': AmountField().prepare_value(
+                    asset.shown_rate(quote.price),
+                ),
                 'note': f'Yahoo, {short_date(quote.date)}',
             }
         elif isinstance(quote, QuoteMissing):
@@ -243,10 +243,17 @@ def asset_check_api(request):
         quote = check_symbol(symbol, request.user)
     except ValidationError as error:
         return JsonResponse({'error': error.message})
-    asset = Asset(symbol=symbol, inverted=quote.inverted)
+    asset = Asset(
+        symbol=symbol,
+        inverted=quote.inverted,
+        # a rate below one is easier to read the other way round
+        show_reversed=quote.price < 1,
+    )
+    rate = quantity(asset.shown_rate(quote.price))
     return JsonResponse({
-        'found': f'{quote.name}: {quantity(quote.price)} {asset.rate_unit}',
+        'found': f'{quote.name}: {rate} {asset.rate_unit}',
         'volatile': not quote.is_currency,
+        'reversed': asset.show_reversed,
     })
 
 

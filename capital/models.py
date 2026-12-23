@@ -1,3 +1,5 @@
+from decimal import Context, Decimal
+
 from django.contrib.auth import get_user_model
 from django.db import models
 from django.utils import timezone
@@ -35,6 +37,12 @@ class Asset(models.Model):
         default=False,
         verbose_name='Волатильный',
     )
+    # only a matter of display: the stored rates stay as Yahoo Finance quotes
+    # them, but «357 AMD за $1» says more than «0,0028 $ за 1 AMD»
+    show_reversed = models.BooleanField(
+        default=False,
+        verbose_name='Показывать курс наоборот',
+    )
 
     class Meta:
         ordering = ['id']
@@ -64,8 +72,25 @@ class Asset(models.Model):
         return self.symbol.removesuffix('-USD')
 
     @property
+    def shown_per_dollar(self):
+        return self.inverted != self.show_reversed
+
+    @property
     def rate_unit(self):
-        return f'{self.code} за $1' if self.inverted else f'$ за 1 {self.code}'
+        if self.shown_per_dollar:
+            return f'{self.code} за $1'
+        return f'$ за 1 {self.code}'
+
+    def shown_rate(self, value):
+        """A stored rate as the pages show it."""
+        if not self.show_reversed:
+            return value
+        # a digit less than a quote has: the last one is noise after a division
+        return Context(prec=6).divide(Decimal(1), value)
+
+    def stored_rate(self, shown):
+        """The way back: a rate typed on a page as it is stored."""
+        return 1 / shown if self.show_reversed else shown
 
 
 class Snapshot(models.Model):
@@ -138,6 +163,10 @@ class Rate(models.Model):
     def price(self):
         """Dollars for one unit of the asset."""
         return 1 / self.value if self.asset.inverted else self.value
+
+    @property
+    def shown(self):
+        return self.asset.shown_rate(self.value)
 
 
 class Holding(models.Model):

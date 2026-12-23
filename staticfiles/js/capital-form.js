@@ -38,7 +38,7 @@
         if (asset.dollar) return 1;
         const rate = parse(rateBlock(id).querySelector("input").value);
         if (!(rate > 0)) return NaN;
-        return asset.inverted ? 1 / rate : rate;
+        return asset.perDollar ? 1 / rate : rate;
     };
 
     const refresh = () => {
