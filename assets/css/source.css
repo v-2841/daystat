@@ -370,6 +370,12 @@
         transform: scale(0.95);
     }
 
+    /* the form is on its way: see app.js */
+    form[data-sent] [type="submit"] {
+        opacity: 0.6;
+        pointer-events: none;
+    }
+
     .btn-primary {
         background: var(--accent);
         color: var(--accent-contrast);

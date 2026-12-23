@@ -83,6 +83,25 @@
             .forEach((close) => close.addEventListener("click", () => dialog.close()));
     });
 
+    // ----------------------------------------------------------- forms
+    // a second tap on a slow connection must not send the form twice
+    document.addEventListener("submit", (event) => {
+        const form = event.target;
+        if ("sent" in form.dataset) {
+            event.preventDefault();
+            return;
+        }
+        form.dataset.sent = "";
+        // the request may have been stopped or lost: let it be sent again
+        setTimeout(() => delete form.dataset.sent, 10000);
+    });
+    // «back» can return the page exactly as it was left
+    window.addEventListener("pageshow", () => {
+        document.querySelectorAll("form[data-sent]").forEach((form) => {
+            delete form.dataset.sent;
+        });
+    });
+
     // ------------------------------------------------------- tab strips
     // a strip wider than the screen scrolls the current tab into view
     document.querySelectorAll(".overflow-x-auto").forEach((strip) => {
