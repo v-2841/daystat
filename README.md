@@ -268,6 +268,33 @@ docker compose exec app python manage.py migrate
 docker compose logs -f app
 ```
 
+## Deployment
+
+The GitHub Actions workflow `.github/workflows/deploy.yml` updates the server.
+It is started by hand only: GitHub → Actions → «Deploy project to server» → Run
+workflow, or `gh workflow run deploy.yml`. It connects over SSH and runs:
+
+```bash
+cd <PROJECT_FOLDER> &&
+git pull &&
+docker compose up -d --build &&
+docker image prune -f
+```
+
+The image is built while the old version still works, so the site stops for a
+few seconds only. When a step fails, the rest is skipped. Migrations are applied
+by `entrypoint.sh`.
+
+The workflow needs these GitHub secrets:
+
+- `HOST`
+- `USER`
+- `PASSWORD`
+- `PROJECT_FOLDER`
+
+The server needs a clone of the repository in `PROJECT_FOLDER`, with `.env` and
+`db.sqlite3` in it.
+
 ## Main Routes
 
 - `/` - home screen with tiles for every section.

@@ -1,0 +1,22 @@
+name: Deploy project to server
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Executing remote ssh commands to deploy
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USER }}
+          password: ${{ secrets.PASSWORD }}
+          # the image is built while the old version still works; a failed step
+          # stops the rest, and the site stays as it was
+          script: |
+            cd ${{ secrets.PROJECT_FOLDER }} &&
+            git pull &&
+            docker compose up -d --build &&
+            docker image prune -f
