@@ -1,4 +1,4 @@
-FROM python:3.14-slim AS base
+FROM python:3.15-slim AS base
 
 ENV POETRY_HOME=/opt/poetry
 ENV PATH="$POETRY_HOME/bin:$PATH" \
@@ -14,7 +14,7 @@ COPY pyproject.toml poetry.lock* /app/
 RUN poetry install --only main
 
 
-FROM python:3.14-slim
+FROM python:3.15-slim
 
 WORKDIR /app
 
