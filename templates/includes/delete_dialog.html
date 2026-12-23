@@ -1,0 +1,12 @@
+<dialog class="glass glass-strong glass-sheen w-[min(24rem,92vw)] p-6 backdrop:bg-black/40 backdrop:backdrop-blur-sm"
+        id="delete-dialog">
+    <h2 class="font-display mb-2 text-lg font-bold">{{ title }}</h2>
+    <p class="muted mb-4 text-sm">{{ text }}</p>
+    <div class="flex gap-2">
+        <button class="btn btn-ghost flex-1" type="button" data-dialog-close>Отмена</button>
+        <form method="post" class="flex-1" action="{{ action }}">
+            {% csrf_token %}
+            <button class="btn btn-danger w-full" type="submit">Удалить</button>
+        </form>
+    </div>
+</dialog>

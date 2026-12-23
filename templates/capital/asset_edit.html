@@ -39,19 +39,7 @@
         </a>
     </div>
     {% if not asset.count and not asset.is_dollar %}
-        <dialog class="glass glass-strong glass-sheen w-[min(24rem,92vw)] p-6 backdrop:bg-black/40 backdrop:backdrop-blur-sm"
-                id="delete-dialog">
-            <h2 class="font-display mb-2 text-lg font-bold">Удалить валюту?</h2>
-            <p class="muted mb-4 text-sm">В записях её нет, итоги не изменятся.</p>
-            <div class="flex gap-2">
-                <button class="btn btn-ghost flex-1" type="button" data-dialog-close>Отмена</button>
-                <form method="post"
-                      class="flex-1"
-                      action="{% url 'capital:asset_delete' asset.pk %}">
-                    {% csrf_token %}
-                    <button class="btn btn-danger w-full" type="submit">Удалить</button>
-                </form>
-            </div>
-        </dialog>
+        {% url "capital:asset_delete" asset.pk as delete_url %}
+        {% include "includes/delete_dialog.html" with title="Удалить валюту?" text="В записях её нет, итоги не изменятся." action=delete_url %}
     {% endif %}
 {% endblock content %}

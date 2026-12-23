@@ -32,18 +32,8 @@
             </div>
         </form>
     </div>
-    <dialog class="glass glass-strong glass-sheen w-[min(24rem,92vw)] p-6 backdrop:bg-black/40 backdrop:backdrop-blur-sm"
-            id="delete-dialog">
-        <h2 class="font-display mb-2 text-lg font-bold">Удалить запись?</h2>
-        <p class="muted mb-4 text-sm">Это действие нельзя отменить.</p>
-        <div class="flex gap-2">
-            <button class="btn btn-ghost flex-1" type="button" data-dialog-close>Отмена</button>
-            <form method="post"
-                  class="flex-1"
-                  action="{% url 'daystats:expense_delete' expense.id %}?next={{ next_page|urlencode }}">
-                {% csrf_token %}
-                <button class="btn btn-danger w-full" type="submit">Удалить</button>
-            </form>
-        </div>
-    </dialog>
+    {% url "daystats:expense_delete" expense.id as delete_url %}
+    {% with next=next_page|urlencode %}
+        {% include "includes/delete_dialog.html" with title="Удалить запись?" text="Это действие нельзя отменить." action=delete_url|add:"?next="|add:next %}
+    {% endwith %}
 {% endblock content %}
