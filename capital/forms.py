@@ -79,16 +79,26 @@ class AssetForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # the saved rates belong to the symbol, so it never changes
         if self.instance.pk:
-            del self.fields['symbol']
+            self.fields['symbol'].label = 'Код Yahoo Finance'
         if self.instance.is_dollar:
+            del self.fields['symbol']
             del self.fields['show_reversed']
 
     def clean_symbol(self):
         symbol = self.cleaned_data['symbol'].upper()
-        quote = check_symbol(symbol, self.instance.user)
-        self.instance.inverted = quote.inverted
+        asset = self.instance
+        # a new name alone does not need Yahoo Finance
+        if asset.pk and symbol == asset.symbol:
+            return symbol
+        quote = check_symbol(symbol, asset.user)
+        if (asset.pk and quote.inverted != asset.inverted
+                and asset.rates.exists()):
+            # the saved rates would mean the opposite
+            raise ValidationError(
+                'У этого кода курс считается в другую сторону, чем в записях'
+            )
+        asset.inverted = quote.inverted
         return symbol
 
 

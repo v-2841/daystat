@@ -1,0 +1,25 @@
+{% load ui %}
+<div>
+    <label class="field-label" for="{{ form.symbol.id_for_label }}">{{ form.symbol.label }}</label>
+    <div class="relative">
+        {{ form.symbol|field_class:"field" }}
+        <ul class="glass glass-solid absolute inset-x-0 top-full z-10 mt-1 max-h-72 overflow-y-auto p-1.5"
+            id="asset-options"
+            role="listbox"
+            aria-label="Подсказки"
+            hidden>
+        </ul>
+    </div>
+    <p class="muted mt-1 text-xs" id="asset-note" role="status">{{ hint }}</p>
+</div>
+<template id="asset-option">
+    <li class="flex cursor-pointer items-center justify-between gap-3 rounded-2xl px-3 py-2 hover:bg-[var(--accent-soft)] aria-selected:bg-[var(--accent-soft)]"
+        role="option">
+        <span class="min-w-0">
+            <span class="text-strong block truncate font-bold" data-option-name></span>
+            <span class="muted block text-xs" data-option-symbol></span>
+        </span>
+        <span class="muted shrink-0 text-xs" data-option-kind></span>
+    </li>
+</template>
+{{ catalog|json_script:"asset-catalog" }}

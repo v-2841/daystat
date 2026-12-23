@@ -312,6 +312,7 @@ def asset_edit(request, pk):
         return redirect('capital:assets')
     context = {
         'form': form,
+        'catalog': CATALOG,
         'asset': asset,
     }
     return render(request, 'capital/asset_edit.html', context)

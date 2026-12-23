@@ -1,9 +1,10 @@
-// A new asset: hints by a name while typing, then its current rate.
+// The symbol of an asset: hints by a name while typing, then its current rate.
 (() => {
     const form = document.getElementById("asset-form");
-    if (!form) return;
+    const symbol = form?.querySelector('[name="symbol"]');
+    // the dollar has none
+    if (!symbol) return;
 
-    const symbol = form.querySelector('[name="symbol"]');
     const name = form.querySelector('[name="name"]');
     const volatile = form.querySelector('[name="volatile"]');
     const reversed = form.querySelector('[name="show_reversed"]');
@@ -11,6 +12,8 @@
     const template = document.getElementById("asset-option");
     const note = document.getElementById("asset-note");
     const hint = note.textContent;
+    // only the symbol changes then, the rest is already as the user wants it
+    const saved = form.dataset.savedSymbol;
     const catalog = JSON.parse(
         document.getElementById("asset-catalog").textContent
     );
@@ -47,10 +50,11 @@
     const check = () => {
         cancel();
         if (!symbol.value.trim()) return;
+        if (symbol.value === saved) return;
         note.textContent = "Спрашиваю Yahoo Finance…";
         ask(form.dataset.checkUrl, { symbol: symbol.value }).then((data) => {
             note.textContent = data.error || data.found;
-            if (data.error) return;
+            if (data.error || saved) return;
             volatile.checked = data.volatile;
             reversed.checked = data.reversed;
         });
@@ -84,8 +88,10 @@
 
     const pick = (item) => {
         symbol.value = item.symbol;
-        picked = item.name.slice(0, name.maxLength);
-        name.value = picked;
+        if (!saved) {
+            picked = item.name.slice(0, name.maxLength);
+            name.value = picked;
+        }
         show([]);
         check();
     };
@@ -96,7 +102,7 @@
         cancel();
         note.textContent = hint;
         // the name of another asset, unless it was corrected by hand
-        if (name.value === picked) name.value = "";
+        if (picked && name.value === picked) name.value = "";
         const text = symbol.value.trim();
         // from the start of any word: «драм», «армянский драм», «amd»
         const own = text

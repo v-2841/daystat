@@ -409,12 +409,48 @@ class AssetTests(CapitalTestCase):
             with self.subTest(symbol):
                 self.assertEqual(Asset(symbol=symbol).code, code)
 
-    def test_edit_never_changes_the_symbol(self):
-        self.client.post(f'/capital/assets/{self.rub.pk}/',
-                         {'name': 'Рубли', 'volatile': 'on', 'symbol': 'X'})
+    def edit(self, asset, symbol, name='А'):
+        return self.client.post(f'/capital/assets/{asset.pk}/',
+                                {'name': name, 'symbol': symbol})
+
+    def test_rename_does_not_need_yahoo(self):
+        with mock.patch('capital.forms.get_quote', side_effect=QuoteError):
+            self.edit(self.rub, 'USDRUB=X', 'Рубли')
         self.rub.refresh_from_db()
-        self.assertEqual((self.rub.name, self.rub.volatile, self.rub.symbol),
-                         ('Рубли', True, 'USDRUB=X'))
+        self.assertEqual((self.rub.name, self.rub.inverted), ('Рубли', True))
+
+    def test_new_symbol_keeps_the_records(self):
+        snapshot = self.record(timezone.localdate(),
+                               [('bank', 'А', self.amd, 1000)],
+                               [(self.amd, '0.0025')])
+        self.edit(self.amd, 'eurusd=x')
+        self.amd.refresh_from_db()
+        self.assertEqual(self.amd.symbol, 'EURUSD=X')
+        self.assertEqual(Totals(snapshot).total, Decimal('2.5'))
+        self.assertEqual(snapshot.holdings.get().asset, self.amd)
+
+    def test_wrong_new_symbols(self):
+        for symbol, error in (
+            ('BTC-USD', 'уже добавлен'),
+            ('NOPE', 'не знает такого кода'),
+        ):
+            with self.subTest(symbol):
+                self.assertContains(self.edit(self.amd, symbol), error)
+        self.amd.refresh_from_db()
+        self.assertEqual(self.amd.symbol, 'AMDUSD=X')
+
+    def test_new_symbol_never_turns_the_saved_rates_over(self):
+        # nothing is saved yet: the direction just follows the symbol
+        self.edit(self.rub, 'EURUSD=X')
+        self.rub.refresh_from_db()
+        self.assertFalse(self.rub.inverted)
+        self.record(timezone.localdate(), [('bank', 'А', self.rub, 1)],
+                    [(self.rub, '1.1')])
+        self.assertContains(self.edit(self.rub, 'USDRUB=X'),
+                            'в другую сторону')
+        self.rub.refresh_from_db()
+        self.assertEqual((self.rub.symbol, self.rub.inverted),
+                         ('EURUSD=X', False))
 
     def test_used_asset_stays(self):
         self.record(timezone.localdate(), [('bank', 'А', self.rub, 1)],

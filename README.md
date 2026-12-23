@@ -137,8 +137,10 @@ English names, as the stocks do, and are found by the Russian ones too. A picked
 hint fills in the symbol, the name, and the switches. An exact Yahoo Finance
 symbol can be typed too: `EURUSD=X`, `USDRUB=X`, `BTC-USD`. It is checked on the
 spot and has to be priced in dollars or in units per dollar; which of the two is
-detected automatically. The dollar is always in the list. A currency marked as
-volatile is counted separately, and one used in records cannot be deleted.
+detected automatically. If Yahoo Finance renames an asset, its symbol can be
+changed, and the records stay with it. The dollar is always in the list. A
+currency marked as volatile is counted separately, and one used in records
+cannot be deleted.
 
 A currency can show its rate the other way round: 357 AMD for a dollar instead
 of $0.0028 for a dram. The form takes the rate the same way, while the database

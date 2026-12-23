@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load ui %}
+{% load static ui %}
 {% block title %}
     Изменить валюту
 {% endblock title %}
@@ -7,13 +7,20 @@
     <div class="mx-auto max-w-md">
         <h1 class="page-title mb-4">Валюта</h1>
         {% include "includes/form_errors.html" %}
-        <form method="post" class="card space-y-3">
+        <form method="post"
+              class="card z-10 space-y-3"
+              id="asset-form"
+              data-saved-symbol="{{ form.initial.symbol }}"
+              data-search-url="{% url 'capital:asset_search_api' %}"
+              data-check-url="{% url 'capital:asset_check_api' %}">
             {% csrf_token %}
-            {% if not asset.is_dollar %}<p class="muted text-sm">Код {{ asset.symbol }}</p>{% endif %}
             <div>
                 <label class="field-label" for="{{ form.name.id_for_label }}">Название</label>
                 {{ form.name|field_class:"field" }}
             </div>
+            {% if form.symbol %}
+                {% include "includes/capital_asset_symbol.html" with hint="Меняйте, только если код сменился у этого же актива. Другой актив добавьте отдельно" %}
+            {% endif %}
             {% include "includes/capital_asset_switches.html" %}
             <div class="flex flex-col gap-2 pt-1 sm:flex-row">
                 <button class="btn btn-primary flex-1" type="submit">
@@ -43,3 +50,6 @@
         {% include "includes/delete_dialog.html" with title="Удалить валюту?" text="В записях её нет, итоги не изменятся." action=delete_url %}
     {% endif %}
 {% endblock content %}
+{% block extrabody %}
+    <script src="{% static 'js/capital-assets.js' %}"></script>
+{% endblock extrabody %}
