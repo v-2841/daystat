@@ -4,8 +4,6 @@ from django.contrib.auth import get_user_model
 from django.db import models
 from django.utils import timezone
 
-from daystats.models import alphabetical
-
 
 User = get_user_model()
 
@@ -221,15 +219,6 @@ class Holding(models.Model):
 
     def __str__(self):
         return f'{self.place}: {self.amount.normalize():f} {self.asset.code}'
-
-    @property
-    def sort_key(self):
-        """The order on every page: by kind, then place, then currency."""
-        return (
-            alphabetical(self.get_kind_display()),
-            alphabetical(self.place),
-            alphabetical(self.asset.name),
-        )
 
     @property
     def signed_amount(self):

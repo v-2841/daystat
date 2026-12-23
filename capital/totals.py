@@ -17,11 +17,8 @@ class Totals:
         self.amounts = defaultdict(Decimal)
         self.total = Decimal()
         self.volatile = Decimal()
-        groups = defaultdict(list)
-        for holding in sorted(
-            snapshot.holdings.all(),
-            key=lambda holding: holding.sort_key,
-        ):
+        holdings = list(snapshot.holdings.all())
+        for holding in holdings:
             asset = holding.asset
             if asset.is_dollar:
                 self.prices[asset.pk] = Decimal(1)
@@ -30,6 +27,17 @@ class Totals:
             self.total += holding.dollars
             if asset.volatile:
                 self.volatile += holding.dollars
+        # the order on every page: by kind, then place, the larger sum first
+        self.holdings = sorted(
+            holdings,
+            key=lambda holding: (
+                alphabetical(holding.get_kind_display()),
+                alphabetical(holding.place),
+                -abs(holding.dollars),
+            ),
+        )
+        groups = defaultdict(list)
+        for holding in self.holdings:
             groups[holding.get_kind_display()].append(holding)
         self.groups = [
             {

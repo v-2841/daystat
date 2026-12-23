@@ -14,6 +14,7 @@ from capital.models import DOLLAR, Asset, Rate, Snapshot
 from capital.quotes import Quote, QuoteMissing, get_quotes
 from capital.totals import Totals
 from core.templatetags.ui import quantity, short_date, whole
+from daystats.models import alphabetical
 
 
 def user_assets(user):
@@ -106,10 +107,7 @@ def edit_snapshot(request, current, source=None):
             'asset': holding.asset_id,
             'amount': holding.amount,
         }
-        for holding in sorted(
-            source.holdings.all(),
-            key=lambda holding: holding.sort_key,
-        )
+        for holding in Totals(source).holdings
     ] if source and not data else None
     holdings = HoldingFormSet(
         data,
@@ -228,7 +226,10 @@ def assets(request):
         form.save()
         return redirect('capital:assets')
     context = {
-        'assets': own_assets,
+        'assets': sorted(
+            own_assets,
+            key=lambda asset: alphabetical(asset.name),
+        ),
         'form': form,
         'tab': 'assets',
     }

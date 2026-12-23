@@ -7,6 +7,8 @@ from django.forms.models import BaseInlineFormSet, inlineformset_factory
 
 from capital.models import Asset, Holding, Snapshot
 from capital.quotes import QuoteError, QuoteMissing, get_quote
+from capital.totals import Totals
+from daystats.forms import AlphabeticalIterator
 from daystats.models import alphabetical
 
 
@@ -98,6 +100,12 @@ class HoldingForm(forms.ModelForm):
 
     def __init__(self, *args, assets, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['kind'].choices = sorted(
+            Holding.Kind.choices,
+            key=lambda choice: alphabetical(choice[1]),
+        )
+        # set before the queryset, which hands the choices to the widget
+        self.fields['asset'].iterator = AlphabeticalIterator
         self.fields['asset'].queryset = assets
         self.fields['asset'].empty_label = 'Валюта'
         # the rows have no visible labels
@@ -109,12 +117,11 @@ class HoldingForm(forms.ModelForm):
 
 class BaseHoldingFormSet(BaseInlineFormSet):
     def get_queryset(self):
-        # sorted in python: SQLite orders cyrillic by code points; a form
-        # sent back with errors keeps the rows as they were on the screen
+        # the rows go as on the page of the record; a form sent back with
+        # errors keeps them as they were on the screen
         if not hasattr(self, '_queryset'):
-            self._queryset = sorted(
-                super().get_queryset().select_related('asset'),
-                key=lambda holding: holding.sort_key,
+            self._queryset = (
+                Totals(self.instance).holdings if self.instance.pk else []
             )
         return self._queryset
 

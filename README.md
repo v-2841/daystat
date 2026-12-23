@@ -137,11 +137,14 @@ keeps it as Yahoo Finance quotes it, so the totals stay the same. The switch is
 suggested for a rate below one.
 
 The page shows the total, the total without the volatile assets, a subtotal for
-every kind, and a chart over all records. The kinds, the places within them,
-the currencies of one place, and the rates go in alphabetical order, in the form
-as well. The change since the previous record is split in two: what the old
-amounts gained or lost because of the rates, and the rest, which is money added
-or spent.
+every kind, and a chart over all records. The change since the previous record
+is split in two: what the old amounts gained or lost because of the rates, and
+the rest, which is money added or spent.
+
+The whole section, the form included, follows one order: everything goes
+alphabetically, and of several rows with the same place the larger sum in
+dollars goes first. Only the records themselves go from the newest to the
+oldest.
 
 ### User Account
 
