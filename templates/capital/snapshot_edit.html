@@ -20,7 +20,7 @@
     <form method="post"
           class="space-y-4"
           id="snapshot-form"
-          data-rates-url="{% url 'capital:rates_api' %}">
+          {% if not snapshot.pk %}data-rates-url="{% url 'capital:rates_api' %}"{% endif %}>
         {% csrf_token %}
         {{ holdings.management_form }}
         <section class="card">
@@ -40,26 +40,24 @@
             </p>
         </section>
         <section class="card" id="rates">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-lg">Курсы</h2>
-                {# the current rates have nothing to do with an old record #}
-                {% if not snapshot.pk %}
-                    <button type="button" class="btn btn-ghost" id="rates-load">
-                        {% icon "arrows-clockwise" "icon w-5 h-5" %}
-                        <span>Получить курсы</span>
-                    </button>
-                {% endif %}
-            </div>
-            <p class="alert alert-error mt-3 empty:hidden"
-               id="rates-status"
-               role="status"></p>
+            <h2 class="text-lg">Курсы</h2>
             <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {% for row in rates.rows %}
                     <div data-rate="{{ row.asset.pk }}">
                         <label class="field-label" for="{{ row.field.id_for_label }}">
                             {{ row.asset.name }}, <span class="muted">{{ row.asset.rate_unit }}</span>
                         </label>
-                        {{ row.field|field_class:"field tabular-nums" }}
+                        <div class="flex items-center gap-2">
+                            {{ row.field|field_class:"field tabular-nums" }}
+                            {# the current rate has nothing to do with an old record #}
+                            {% if not snapshot.pk %}
+                                <button type="button"
+                                        class="btn-icon shrink-0 disabled:pointer-events-none"
+                                        data-rate-load
+                                        aria-label="Обновить курс: {{ row.asset.name }}"
+                                        title="Обновить курс">{% icon "arrows-clockwise" "icon w-5 h-5" %}</button>
+                            {% endif %}
+                        </div>
                         <p class="muted mt-1 text-xs tabular-nums">
                             <span data-rate-note></span>
                             {% if row.previous %}<span>В прошлый раз {{ row.previous|quantity }}</span>{% endif %}

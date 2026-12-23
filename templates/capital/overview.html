@@ -13,6 +13,9 @@
             <span>Новая запись</span>
         </a>
         {% include "includes/capital_summary.html" %}
+        {% if assets %}
+            {% include "includes/capital_rates.html" %}
+        {% endif %}
         {% if chart %}
             <section class="card mt-4">
                 <h2 class="mb-3 text-lg">По датам</h2>
@@ -21,13 +24,13 @@
                 </div>
             </section>
         {% endif %}
-        {% include "includes/capital_groups.html" %}
     {% else %}
         {% url "capital:snapshot_new" as new_url %}
         {% include "includes/empty.html" with text="Запишите, какие у вас активы и где они хранятся: итог посчитается в долларах. Другие валюты и активы сначала добавьте на вкладке «Валюты»" action_url=new_url action_label="Первая запись" %}
     {% endif %}
 {% endblock content %}
 {% block extrabody %}
+    <script src="{% static 'js/capital-rates.js' %}"></script>
     {% if chart %}
         {{ chart|json_script:"capital-data" }}
         <script src="{% static 'js/vendor/chart.umd.min.js' %}"></script>

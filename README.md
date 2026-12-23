@@ -118,12 +118,14 @@ user, owed by the user), an amount, and a currency. Debts of the user are
 entered as positive amounts and subtracted from the total.
 
 A new record starts as a copy of the latest one, so only the changed amounts
-need an edit. The rates are left empty on purpose, with the previous ones shown
-next to them: an old rate saved by mistake would spoil the total. The
-«Получить курсы» button fills in the current ones from Yahoo Finance, and every
-rate can be corrected by hand. The rates are stored with the record, so old
-totals never change. An old record can be edited, but neither its date nor the
-button is there: the current rates have nothing to do with it.
+need an edit. The rates are never copied: an old rate saved by mistake would
+spoil the total. The current ones load from Yahoo Finance by themselves, for all
+the copied currencies at once and for a new one as soon as it is picked, with
+the previous rate shown below. A button next to every rate reloads only that
+one, and every rate can be corrected by hand. The rates are stored with the
+record, so old totals never change. An old record can be edited, but its date
+stays, and the rates there neither load nor reload: the current ones have
+nothing to do with it.
 
 Currencies are added on the «Валюты» tab by their Yahoo Finance symbol, without
 touching the code: `EURUSD=X`, `USDRUB=X`, `BTC-USD`. The symbol is checked on
@@ -137,10 +139,13 @@ of $0.0028 for a dram. The form takes the rate the same way, while the database
 keeps it as Yahoo Finance quotes it, so the totals stay the same. The switch is
 suggested for a rate below one.
 
-The page shows the total, the total without the volatile assets, a subtotal for
-every kind, and a chart over all records. The change since the previous record
-is split in two: what the old amounts gained or lost because of the rates, and
-the rest, which is money added or spent.
+The «Обзор» tab shows the latest record in short: the total, the total without
+the volatile assets, and the change since the previous record, split in two:
+what the old amounts gained or lost because of the rates, and the rest, which
+is money added or spent. Below are the current rates of all the currencies and
+a chart over all records. The rates load after the page, so a slow answer of
+Yahoo Finance does not delay it. The places with their amounts, a subtotal for
+every kind, and the edit button are on the page of a record.
 
 The whole section, the form included, follows one order: everything goes
 alphabetically, and of several rows with the same place the larger sum in

@@ -52,6 +52,11 @@ def snapshot_context(current, previous):
 def overview(request):
     history = list(user_snapshots(request.user))
     context = {
+        # their current rates load after the page, see rates_api
+        'assets': sorted(
+            Asset.objects.filter(user=request.user).exclude(symbol=DOLLAR),
+            key=lambda asset: alphabetical(asset.name),
+        ),
         'tab': 'overview',
         'saved': request.GET.get('saved') == '1',
     }
@@ -191,7 +196,7 @@ def snapshot_delete(request, pk):
 
 @login_required
 def rates_api(request):
-    """The current rates of the asked assets, ready for the form."""
+    """The current rates of the asked assets, to show and for the form."""
     try:
         pks = [int(pk) for pk in request.GET.getlist('asset')]
     except ValueError:
@@ -205,16 +210,16 @@ def rates_api(request):
     for asset in assets:
         quote = quotes[asset.symbol]
         if isinstance(quote, Quote):
+            rate = asset.shown_rate(quote.price)
             rates[asset.pk] = {
-                'value': AmountField().prepare_value(
-                    asset.shown_rate(quote.price),
-                ),
+                'value': AmountField().prepare_value(rate),
+                'text': f'{quantity(rate)} {asset.rate_unit}',
                 'note': f'Yahoo, {short_date(quote.date)}',
             }
         elif isinstance(quote, QuoteMissing):
-            rates[asset.pk] = {'error': 'У Yahoo нет курса, впишите сами'}
+            rates[asset.pk] = {'error': 'У Yahoo нет курса'}
         else:
-            rates[asset.pk] = {'error': 'Yahoo не отвечает, впишите сами'}
+            rates[asset.pk] = {'error': 'Yahoo не отвечает'}
     return JsonResponse({'rates': rates})
 
 

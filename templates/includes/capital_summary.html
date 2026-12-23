@@ -5,10 +5,12 @@
             <p class="muted text-sm">Всего на {{ snapshot.date|date:"j E Y" }}</p>
             <p class="stat-value mt-1">{{ totals.total|usd }}</p>
         </div>
-        <a class="btn-icon shrink-0"
-           href="{% url 'capital:snapshot_edit' snapshot.pk %}"
-           aria-label="Изменить запись"
-           title="Изменить запись">{% icon "pencil-simple" "icon w-5 h-5" %}</a>
+        {% if editable %}
+            <a class="btn-icon shrink-0"
+               href="{% url 'capital:snapshot_edit' snapshot.pk %}"
+               aria-label="Изменить запись"
+               title="Изменить запись">{% icon "pencil-simple" "icon w-5 h-5" %}</a>
+        {% endif %}
     </div>
     <dl class="mt-4 grid grid-cols-2 gap-3">
         <div>

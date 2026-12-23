@@ -10,8 +10,8 @@
     const template = document.getElementById("holding-template");
     const count = form.querySelector('[name="holdings-TOTAL_FORMS"]');
     const ratesCard = document.getElementById("rates");
-    const status = document.getElementById("rates-status");
-    const loadButton = document.getElementById("rates-load");
+    // only a new record has it: the current rates are of no use to an old one
+    const ratesUrl = form.dataset.ratesUrl;
 
     const field = (row, name) => row.querySelector(`[name$="-${name}"]`);
     const rows = () =>
@@ -41,6 +41,70 @@
         return asset.perDollar ? 1 / rate : rate;
     };
 
+    // ------------------------------------------------------------ rates
+    const loadRates = (blocks) => {
+        const query = new URLSearchParams();
+        const before = new Map();
+        const busy = (block, on) => {
+            block.querySelector("[data-rate-load]").disabled = on;
+            block.querySelector(".icon").classList.toggle("animate-spin", on);
+        };
+        const note = (block, text) => {
+            block.querySelector("[data-rate-note]").textContent = text;
+        };
+        blocks.forEach((block) => {
+            query.append("asset", block.dataset.rate);
+            before.set(block, block.querySelector("input").value);
+            note(block, "Загружаю курс…");
+            busy(block, true);
+        });
+        fetch(`${ratesUrl}?${query}`)
+            .then((response) => {
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return response.json();
+            })
+            .catch((error) => {
+                console.error("Не удалось получить курсы:", error);
+                return { rates: {} };
+            })
+            .then(({ rates }) => {
+                blocks.forEach((block) => {
+                    const input = block.querySelector("input");
+                    const rate = rates[block.dataset.rate]
+                        || { error: "Не удалось загрузить" };
+                    busy(block, false);
+                    // typed by hand while the request was on its way
+                    if (input.value !== before.get(block)) {
+                        note(block, "");
+                        return;
+                    }
+                    if (rate.value) input.value = rate.value;
+                    note(block, rate.note
+                        || `${rate.error}${input.value ? "" : ", впишите сами"}`);
+                });
+                refresh();
+            });
+    };
+
+    // once for every currency: a field cleared by hand is about to be typed in
+    const requested = new Set();
+    const loadNewRates = () => {
+        if (!ratesUrl) return;
+        const blocks = [...form.querySelectorAll("[data-rate]:not([hidden])")]
+            .filter((block) => !requested.has(block));
+        blocks.forEach((block) => requested.add(block));
+        const empty = blocks.filter(
+            (block) => !block.querySelector("input").value.trim()
+        );
+        if (empty.length) loadRates(empty);
+    };
+
+    ratesCard.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-rate-load]");
+        if (button) loadRates([button.closest("[data-rate]")]);
+    });
+
+    // ----------------------------------------------------------- totals
     const refresh = () => {
         const used = new Set(rows().map((row) => field(row, "asset").value));
         form.querySelectorAll("[data-rate]").forEach((block) => {
@@ -49,6 +113,7 @@
             block.querySelector("input").disabled = block.hidden;
         });
         ratesCard.hidden = !form.querySelector("[data-rate]:not([hidden])");
+        loadNewRates();
 
         let total = 0;
         let stable = 0;
@@ -99,43 +164,11 @@
         refresh();
     });
 
-    // ------------------------------------------------------------ rates
-    const load = () => {
-        status.textContent = "";
-        const query = new URLSearchParams();
-        form.querySelectorAll("[data-rate]:not([hidden])").forEach((block) =>
-            query.append("asset", block.dataset.rate)
-        );
-        const label = loadButton.querySelector("span");
-        loadButton.disabled = true;
-        label.textContent = "Получаю…";
-        fetch(`${form.dataset.ratesUrl}?${query}`)
-            .then((response) => {
-                if (!response.ok) throw new Error(`HTTP ${response.status}`);
-                return response.json();
-            })
-            .then(({ rates }) => {
-                Object.entries(rates).forEach(([id, rate]) => {
-                    const block = rateBlock(id);
-                    if (rate.value) block.querySelector("input").value = rate.value;
-                    block.querySelector("[data-rate-note]").textContent =
-                        rate.note || rate.error;
-                });
-                refresh();
-            })
-            .catch((error) => {
-                console.error("Не удалось получить курсы:", error);
-                status.textContent =
-                    "Не удалось получить курсы. Попробуйте ещё раз или впишите сами.";
-            })
-            .finally(() => {
-                loadButton.disabled = false;
-                label.textContent = "Получить курсы";
-            });
-    };
-    // only a new record has the button
-    loadButton?.addEventListener("click", load);
-
-    form.addEventListener("input", refresh);
+    form.addEventListener("input", (event) => {
+        // a rate corrected by hand is no longer the one of Yahoo Finance
+        const block = event.target.closest("[data-rate]");
+        if (block) block.querySelector("[data-rate-note]").textContent = "";
+        refresh();
+    });
     refresh();
 })();

@@ -637,6 +637,12 @@
         color: var(--accent);
     }
 
+    /* the place of a value that is still loading */
+    .skeleton {
+        @apply inline-block h-4 w-32 animate-pulse rounded-full;
+        background: var(--accent-soft);
+    }
+
     /* --- status badges --- */
     .badge {
         @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold;

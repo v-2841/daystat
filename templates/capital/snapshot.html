@@ -6,7 +6,7 @@
 {% block content %}
     <h1 class="page-title mb-4">Финансы</h1>
     {% include "includes/capital_tabs.html" %}
-    {% include "includes/capital_summary.html" %}
+    {% include "includes/capital_summary.html" with editable=True %}
     {% include "includes/capital_groups.html" %}
     <a class="btn btn-ghost mt-4 w-full sm:w-auto"
        href="{% url 'capital:snapshots' %}">
