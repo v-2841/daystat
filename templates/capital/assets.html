@@ -7,19 +7,29 @@
     <h1 class="page-title mb-4">Финансы</h1>
     {% include "includes/capital_tabs.html" %}
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start">
-        <section class="card">
+        {# above the next card, which the hints may reach on a phone #}
+        <section class="card z-10">
             <h2 class="mb-3 text-lg">Новая валюта или актив</h2>
             {% include "includes/form_errors.html" %}
             <form method="post"
                   class="space-y-3"
                   id="asset-form"
+                  data-search-url="{% url 'capital:asset_search_api' %}"
                   data-check-url="{% url 'capital:asset_check_api' %}">
                 {% csrf_token %}
                 <div>
-                    <label class="field-label" for="{{ form.symbol.id_for_label }}">Код Yahoo Finance</label>
-                    {{ form.symbol|field_class:"field" }}
-                    <p class="muted mt-1 text-xs" id="asset-check" role="status">
-                        Как на finance.yahoo.com. Цена должна быть в долларах: EURUSD=X, USDRUB=X, BTC-USD
+                    <label class="field-label" for="{{ form.symbol.id_for_label }}">{{ form.symbol.label }}</label>
+                    <div class="relative">
+                        {{ form.symbol|field_class:"field" }}
+                        <ul class="glass glass-solid absolute inset-x-0 top-full z-10 mt-1 max-h-72 overflow-y-auto p-1.5"
+                            id="asset-options"
+                            role="listbox"
+                            aria-label="Подсказки"
+                            hidden>
+                        </ul>
+                    </div>
+                    <p class="muted mt-1 text-xs" id="asset-note" role="status">
+                        Акции и фонды ищите по-английски. Можно ввести и точный код с finance.yahoo.com
                     </p>
                 </div>
                 <div>
@@ -63,7 +73,18 @@
             <div class="h-5"></div>
         </section>
     </div>
+    <template id="asset-option">
+        <li class="flex cursor-pointer items-center justify-between gap-3 rounded-2xl px-3 py-2 hover:bg-[var(--accent-soft)] aria-selected:bg-[var(--accent-soft)]"
+            role="option">
+            <span class="min-w-0">
+                <span class="text-strong block truncate font-bold" data-option-name></span>
+                <span class="muted block text-xs" data-option-symbol></span>
+            </span>
+            <span class="muted shrink-0 text-xs" data-option-kind></span>
+        </li>
+    </template>
 {% endblock content %}
 {% block extrabody %}
+    {{ catalog|json_script:"asset-catalog" }}
     <script src="{% static 'js/capital-assets.js' %}"></script>
 {% endblock extrabody %}

@@ -11,6 +11,14 @@ logger = logging.getLogger(__name__)
 LOOKBACK = '10d'
 TIMEOUT = 8
 
+# what the search shows, other finds are not something to own
+KINDS = {
+    'CRYPTOCURRENCY': 'криптовалюта',
+    'EQUITY': 'акция',
+    'ETF': 'фонд',
+    'MUTUALFUND': 'фонд',
+}
+
 
 class QuoteError(Exception):
     """Yahoo Finance did not answer."""
@@ -88,3 +96,42 @@ def get_quotes(symbols):
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         return dict(zip(symbols, pool.map(load, symbols)))
+
+
+def in_dollars(symbol, kind):
+    """A guess by the symbol, the exact currency comes only with a quote."""
+    if kind == 'CRYPTOCURRENCY':
+        return symbol.endswith('-USD')
+    # a foreign exchange is a suffix, «AAPL.DE»; London trades in dollars too
+    return '.' not in symbol or symbol.endswith('.L')
+
+
+def find_assets(query):
+    """Coins, stocks, and funds found by a name or a part of the symbol."""
+    # any other alphabet is a «bad request» for Yahoo Finance
+    if not query or not query.isascii():
+        return []
+    import yfinance
+
+    try:
+        rows = yfinance.Search(
+            query,
+            max_results=20,
+            news_count=0,
+            lists_count=0,
+            timeout=TIMEOUT,
+        ).quotes
+    except Exception as error:
+        logger.exception('Yahoo Finance failed to search for %s', query)
+        raise QuoteError(query) from error
+    return [
+        {
+            'symbol': row['symbol'],
+            'name': (row.get('longname') or row.get('shortname')
+                     or row['symbol']).removesuffix(' USD'),
+            'kind': KINDS[row['quoteType']],
+        }
+        for row in rows
+        if row.get('quoteType') in KINDS
+        and in_dollars(row['symbol'], row['quoteType'])
+    ]

@@ -129,12 +129,16 @@ replaces the record of that day. An old record can be edited, but its date stays
 and the rates there neither load nor reload: the current ones have nothing to do
 with it.
 
-Currencies are added on the «Валюты» tab by their Yahoo Finance symbol, without
-touching the code: `EURUSD=X`, `USDRUB=X`, `BTC-USD`. The symbol is checked on
-the spot. It has to be priced in dollars or in units per dollar; which of the
-two is detected automatically. The dollar is always in the list. A currency
-marked as volatile is counted separately, and one used in records cannot be
-deleted.
+Currencies are added on the «Валюты» tab by typing a name. The hints come from
+two places: all the currencies, the main coins, gold, and silver are listed in
+`capital/catalog.py`, and stocks, funds, and other coins are looked up by the
+search of Yahoo Finance, which understands English only. The coins keep their
+English names, as the stocks do, and are found by the Russian ones too. A picked
+hint fills in the symbol, the name, and the switches. An exact Yahoo Finance
+symbol can be typed too: `EURUSD=X`, `USDRUB=X`, `BTC-USD`. It is checked on the
+spot and has to be priced in dollars or in units per dollar; which of the two is
+detected automatically. The dollar is always in the list. A currency marked as
+volatile is counted separately, and one used in records cannot be deleted.
 
 A currency can show its rate the other way round: 357 AMD for a dollar instead
 of $0.0028 for a dram. The form takes the rate the same way, while the database

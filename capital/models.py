@@ -1,3 +1,4 @@
+import re
 from decimal import Context, Decimal
 
 from django.contrib.auth import get_user_model
@@ -67,7 +68,8 @@ class Asset(models.Model):
             pair = self.symbol.removesuffix('=X')
             return pair.removeprefix('USD') if self.inverted \
                 else pair.removesuffix('USD')
-        return self.symbol.removesuffix('-USD')
+        # «POL28321-USD»: the number only tells coins with one ticker apart
+        return re.sub(r'(\d{4,})?-USD$', '', self.symbol)
 
     @property
     def shown_per_dollar(self):

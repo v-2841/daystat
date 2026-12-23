@@ -10,10 +10,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from capital.catalog import CATALOG
 from capital.forms import (AmountField, AssetForm, HoldingFormSet, RatesForm,
                            check_symbol)
 from capital.models import DOLLAR, Asset, Rate, Snapshot
-from capital.quotes import Quote, QuoteMissing, get_quotes
+from capital.quotes import (Quote, QuoteError, QuoteMissing, find_assets,
+                            get_quotes)
 from capital.totals import Totals
 from core.templatetags.ui import quantity, short_date, whole
 from daystats.models import alphabetical
@@ -259,9 +261,20 @@ def assets(request):
             key=lambda asset: alphabetical(asset.name),
         ),
         'form': form,
+        'catalog': CATALOG,
         'tab': 'assets',
     }
     return render(request, 'capital/assets.html', context)
+
+
+@login_required
+def asset_search_api(request):
+    """The hints of Yahoo Finance; those of the catalog are in the page."""
+    try:
+        found = find_assets(request.GET.get('q', '').strip())
+    except QuoteError:
+        return JsonResponse({'error': 'Поиск Yahoo Finance не отвечает'})
+    return JsonResponse({'found': found})
 
 
 @login_required

@@ -8,8 +8,11 @@ from django.db import IntegrityError, transaction
 from django.test import Client, SimpleTestCase
 from django.utils import timezone
 
+from capital.catalog import CATALOG
+from capital.forms import SYMBOL
 from capital.models import Asset, Holding, Rate, Snapshot
-from capital.quotes import Quote, QuoteError, QuoteMissing, get_quote
+from capital.quotes import (Quote, QuoteError, QuoteMissing, find_assets,
+                            get_quote)
 from capital.totals import Totals
 from core.testing import SiteTestCase
 
@@ -357,16 +360,54 @@ class AssetTests(CapitalTestCase):
             ('DOWN', 'не отвечает'),
             ('EURRUB=X', 'а нужна в долларах'),
             ('USDRUB=X', 'уже добавлен'),
-            ('рубль', 'только латинские буквы'),
+            ('рубль', 'Выберите вариант из подсказок'),
         ):
             with self.subTest(symbol):
                 self.assertIn(error, self.check(symbol)['error'])
                 self.assertContains(self.add(symbol), error)
 
+    def test_catalog_is_ready_to_be_added(self):
+        symbols = [item['symbol'] for item in CATALOG]
+        self.assertEqual(len(symbols), len(set(symbols)))
+        for item in CATALOG:
+            with self.subTest(item['symbol']):
+                self.assertTrue(SYMBOL.fullmatch(item['symbol']))
+                Asset(user=self.other, symbol=item['symbol'],
+                      name=item['name']).full_clean()
+        page = self.assertOpens('/capital/assets/')
+        self.assertContains(page, 'id="asset-catalog"')
+        self.assertIn(
+            {'symbol': 'POL28321-USD', 'code': 'POL', 'name': 'Polygon',
+             'also': 'MATIC Полигон Матик', 'kind': 'криптовалюта'},
+            page.context['catalog'],
+        )
+
+    def test_search(self):
+        found = [{'symbol': 'VOO', 'name': 'Vanguard', 'kind': 'фонд'}]
+        with mock.patch('capital.views.find_assets') as search:
+            search.return_value = found
+            answer = self.client.get('/capital/assets/search/?q= voo ')
+            self.assertEqual(answer.json(), {'found': found})
+            search.assert_called_once_with('voo')
+            search.side_effect = QuoteError
+            answer = self.client.get('/capital/assets/search/?q=voo')
+            self.assertIn('не отвечает', answer.json()['error'])
+
     def test_add(self):
         self.add(' eurusd=x ')
         euro = Asset.objects.get(user=self.user, symbol='EURUSD=X')
         self.assertEqual((euro.code, euro.inverted), ('EUR', False))
+
+    def test_code_next_to_an_amount(self):
+        for symbol, code in (
+            ('AMDUSD=X', 'AMD'),
+            ('BTC-USD', 'BTC'),
+            ('POL28321-USD', 'POL'),
+            ('1INCH-USD', '1INCH'),
+            ('BRK-B', 'BRK-B'),
+        ):
+            with self.subTest(symbol):
+                self.assertEqual(Asset(symbol=symbol).code, code)
 
     def test_edit_never_changes_the_symbol(self):
         self.client.post(f'/capital/assets/{self.rub.pk}/',
@@ -437,6 +478,46 @@ class YahooTests(SimpleTestCase):
             'yfinance.exceptions': exceptions,
         }):
             get_quote('X')
+
+    def search(self, query, **answer):
+        module = SimpleNamespace(Search=mock.Mock(**answer))
+        with mock.patch.dict(sys.modules, {'yfinance': module}):
+            return find_assets(query), module.Search
+
+    def test_search_keeps_what_is_priced_in_dollars(self):
+        rows = [
+            {'symbol': symbol, 'quoteType': kind, 'shortname': name}
+            for symbol, kind, name in (
+                ('BTC-USD', 'CRYPTOCURRENCY', 'Bitcoin USD'),
+                ('BTC-EUR', 'CRYPTOCURRENCY', 'Bitcoin EUR'),
+                ('BTC=F', 'FUTURE', 'Bitcoin Futures'),
+                ('IBIT', 'ETF', 'iShares Bitcoin'),
+                ('BTCC-B.TO', 'EQUITY', 'Purpose Bitcoin'),
+                ('CSPX.L', 'ETF', None),
+            )
+        ]
+        found, _ = self.search(
+            'bitcoin', return_value=SimpleNamespace(quotes=rows))
+        self.assertEqual(
+            [(item['symbol'], item['name'], item['kind']) for item in found],
+            [
+                ('BTC-USD', 'Bitcoin', 'криптовалюта'),
+                ('IBIT', 'iShares Bitcoin', 'фонд'),
+                ('CSPX.L', 'CSPX.L', 'фонд'),
+            ],
+        )
+
+    def test_search_does_not_ask_in_vain(self):
+        for query in ('', 'драм'):
+            with self.subTest(query):
+                found, search = self.search(query)
+                self.assertEqual(found, [])
+                search.assert_not_called()
+
+    def test_failed_search(self):
+        with self.assertLogs('capital.quotes', 'ERROR'), \
+                self.assertRaises(QuoteError):
+            self.search('voo', side_effect=OSError('no network'))
 
     def test_unknown_symbol(self):
         for failure in (None, ValueError('Invalid ISIN')):

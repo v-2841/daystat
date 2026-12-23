@@ -38,8 +38,8 @@ class AmountField(forms.DecimalField):
 def check_symbol(symbol, user):
     """The quote of a new asset, or a ValidationError telling what is wrong."""
     if not SYMBOL.fullmatch(symbol):
-        raise ValidationError('В коде бывают только латинские буквы, '
-                              'цифры и знаки = - . ^')
+        raise ValidationError('Выберите вариант из подсказок '
+                              'или введите код Yahoo Finance')
     if Asset.objects.filter(user=user, symbol=symbol).exists():
         raise ValidationError('Такой код уже добавлен')
     try:
@@ -59,12 +59,18 @@ class AssetForm(forms.ModelForm):
     class Meta:
         model = Asset
         fields = ['symbol', 'name', 'volatile', 'show_reversed']
+        labels = {'symbol': 'Валюта или актив'}
         widgets = {
+            # the hints are in capital-assets.js
             'symbol': forms.TextInput(attrs={
-                'placeholder': 'Например, GBPUSD=X',
-                'autocapitalize': 'characters',
+                'placeholder': 'Начните вводить название',
+                'autocapitalize': 'off',
                 'autocomplete': 'off',
                 'spellcheck': 'false',
+                'role': 'combobox',
+                'aria-autocomplete': 'list',
+                'aria-controls': 'asset-options',
+                'aria-expanded': 'false',
             }),
             'name': forms.TextInput(attrs={
                 'placeholder': 'Например, фунт',

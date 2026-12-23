@@ -14,6 +14,7 @@ urlpatterns = [
          name='snapshot_delete'),
     path('rates/', views.rates_api, name='rates_api'),
     path('assets/', views.assets, name='assets'),
+    path('assets/search/', views.asset_search_api, name='asset_search_api'),
     path('assets/check/', views.asset_check_api, name='asset_check_api'),
     path('assets/<int:pk>/', views.asset_edit, name='asset_edit'),
     path('assets/<int:pk>/delete/', views.asset_delete, name='asset_delete'),
