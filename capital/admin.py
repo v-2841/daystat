@@ -17,11 +17,12 @@ class RateInline(admin.TabularInline):
 class AssetAdmin(admin.ModelAdmin):
     list_display = ['name', 'symbol', 'user', 'inverted', 'show_reversed',
                     'volatile']
-    list_filter = ['user', 'volatile']
+    list_filter = ['user', 'volatile', 'show_reversed', 'inverted']
 
 
 @admin.register(Snapshot)
 class SnapshotAdmin(admin.ModelAdmin):
     list_display = ['date', 'user']
-    list_filter = ['user']
+    list_filter = ['user', 'date', 'holdings__kind', 'holdings__asset']
+    date_hierarchy = 'date'
     inlines = [HoldingInline, RateInline]

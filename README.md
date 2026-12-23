@@ -25,7 +25,7 @@ records into calendar markers, predictions, charts, and summary tables.
 - A gender setting in the profile: men's profiles hide everything about the
   cycle and use a blue palette instead of the pink one.
 - Django admin for users, `Daystat`, `Expense`, expense categories, and capital
-  records.
+  records, with filters by user, date, and other fields.
 
 ## Functional Overview
 

@@ -7,6 +7,14 @@ from daystats.models import Daystat, Expense, ExpenseCategory
 class DaystatAdmin(admin.ModelAdmin):
     list_display = ['date', 'user', 'calories',
                     'weight', 'period_start', 'week']
+    list_filter = [
+        'user',
+        'date',
+        'period_start',
+        ('calories', admin.EmptyFieldListFilter),
+        ('weight', admin.EmptyFieldListFilter),
+    ]
+    date_hierarchy = 'date'
 
     def get_readonly_fields(self, request, obj=None):
         if obj:
@@ -25,7 +33,8 @@ class ExpenseCategoryAdmin(admin.ModelAdmin):
 class ExpenseAdmin(admin.ModelAdmin):
     list_display = ['created_at', 'user', 'value', 'category', 'note',
                     'excluded_from_week', 'week']
-    list_filter = ['user', 'category', 'excluded_from_week']
+    list_filter = ['user', 'created_at', 'category', 'excluded_from_week']
+    date_hierarchy = 'created_at'
     # the category may be empty, and a bare select_related() skips such keys
     list_select_related = ['user', 'category']
 

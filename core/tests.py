@@ -2,12 +2,16 @@ import datetime
 from decimal import Decimal
 from unittest import mock
 
+from django.contrib import admin
 from django.test import SimpleTestCase
+from django.urls import reverse
 from django.utils import timezone
 
+from capital.models import Asset, Holding, Snapshot
 from core.context_processors.year import year
 from core.templatetags.ui import money, quantity, short_date, usd, usd_change
 from core.testing import SiteTestCase
+from daystats.models import Daystat, Expense, ExpenseCategory
 
 
 THIN_SPACE = '\u202f'
@@ -67,3 +71,43 @@ class NavigationTests(SiteTestCase):
         ):
             with self.subTest(url):
                 self.assertEqual(self.active(url), [label])
+
+
+class AdminTests(SiteTestCase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.user.is_staff = cls.user.is_superuser = True
+        cls.user.save()
+        today = timezone.localdate()
+        # a filter by a relation is hidden until there is something to choose
+        for user in (cls.user, cls.other):
+            Daystat.objects.create(user=user, date=today, weight=60)
+            category = ExpenseCategory.objects.create(user=user, name='Еда')
+            Expense.objects.create(user=user, value=1, category=category)
+            asset = Asset.objects.create(user=user, symbol='USD', name='А')
+            snapshot = Snapshot.objects.create(user=user, date=today)
+            Holding.objects.create(snapshot=snapshot, place='А', asset=asset,
+                                   amount=1)
+
+    def test_every_filter_opens(self):
+        for model, model_admin in admin.site._registry.items():
+            url = reverse(f'admin:{model._meta.app_label}_'
+                          f'{model._meta.model_name}_changelist')
+            page = self.assertOpens(url).context['cl']
+            for spec in page.filter_specs:
+                for choice in spec.choices(page):
+                    with self.subTest(model=model, filter=spec.title,
+                                      choice=choice['display']):
+                        self.assertOpens(url + choice['query_string'])
+
+    def test_records_are_filtered(self):
+        for query, count in (
+            ('', 2),
+            (f'?user__id__exact={self.user.pk}', 1),
+            ('?holdings__kind__exact=bank', 2),
+            ('?holdings__kind__exact=cash', 0),
+        ):
+            with self.subTest(query):
+                page = self.assertOpens(f'/admin/capital/snapshot/{query}')
+                self.assertEqual(page.context['cl'].result_count, count)
