@@ -322,6 +322,17 @@ is generated and therefore not tracked by Git.
 
 ## Development Commands
 
+Run the tests:
+
+```bash
+poetry run python manage.py test
+```
+
+They cover every section and take a couple of seconds: the database lives in
+memory, and Yahoo Finance is replaced with prepared answers, so no network is
+needed. Each app keeps its own `tests.py`; the shared base class is in
+`core/testing.py`.
+
 Run Django checks:
 
 ```bash
