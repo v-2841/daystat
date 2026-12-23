@@ -1,0 +1,22 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      # the tests run inside the image that goes to the server, so a new Python
+      # or a broken build is noticed too
+      - name: Build the image
+        run: docker build -t daystat .
+      - name: Run the tests
+        run: docker run --rm --entrypoint python daystat manage.py test

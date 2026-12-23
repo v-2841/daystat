@@ -295,6 +295,22 @@ The workflow needs these GitHub secrets:
 The server needs a clone of the repository in `PROJECT_FOLDER`, with `.env` and
 `db.sqlite3` in it.
 
+## Dependency Updates
+
+Every Monday Dependabot (`.github/dependabot.yml`) opens a pull request with the
+result of `poetry update`: new versions within the limits of `pyproject.toml`,
+with only `poetry.lock` changed. Versions beyond the limits are not proposed. To
+see them, run `poetry show --outdated --top-level`.
+
+Every pull request is checked by `.github/workflows/tests.yml`: it builds the
+Docker image and runs the tests inside it. The tests never ask Yahoo Finance, so
+after an update of `yfinance` look whether the rates load on the capital page.
+Merging changes nothing on the server until the deploy workflow is started.
+
+Not covered: Tailwind CSS itself, which every image build takes in the latest
+version, the scripts in `staticfiles/js/vendor/`, and a new Python, which is set
+by hand in the `Dockerfile` and in `requires-python`.
+
 ## Main Routes
 
 - `/` - home screen with tiles for every section.

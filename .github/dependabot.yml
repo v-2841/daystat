@@ -1,0 +1,20 @@
+version: 2
+
+updates:
+  # pip is the name for Poetry too: Dependabot sees poetry.lock and runs Poetry
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Yerevan
+    # the same as «poetry update»: every package, within the limits of
+    # pyproject.toml, and only poetry.lock is changed
+    versioning-strategy: lockfile-only
+    allow:
+      - dependency-type: all
+    # all of it in one pull request
+    groups:
+      poetry-update:
+        patterns: ["*"]
