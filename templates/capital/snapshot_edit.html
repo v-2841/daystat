@@ -23,6 +23,7 @@
           {% if not snapshot.pk %}data-rates-url="{% url 'capital:rates_api' %}"{% endif %}>
         {% csrf_token %}
         {{ holdings.management_form }}
+        {% if not snapshot.pk %}<input type="hidden" name="date" value="{{ snapshot.date|date:'Y-m-d' }}">{% endif %}
         <section class="card">
             <h2 class="text-lg">Где и сколько</h2>
             <div class="mt-2" id="holdings">

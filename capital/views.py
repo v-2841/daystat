@@ -1,3 +1,5 @@
+import datetime
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -139,6 +141,13 @@ def edit_snapshot(request, current, source=None):
     # both are checked, to show every mistake at once
     if data and all([holdings_valid, rates.is_valid()]):
         with transaction.atomic():
+            if is_new:
+                # the form sent again, after «back» in the browser: it lists
+                # all the places, so it replaces the record of that day
+                Snapshot.objects.filter(
+                    user=current.user,
+                    date=current.date,
+                ).delete()
             current.save()
             holdings.save()
             for asset, value in rates.values(used):
@@ -169,14 +178,28 @@ def edit_snapshot(request, current, source=None):
     return render(request, 'capital/snapshot_edit.html', context)
 
 
+def opened_date(request):
+    """The day of a new record: the one its form was opened on, so a form
+    left open past midnight still saves to its own day."""
+    today = timezone.localdate()
+    try:
+        date = datetime.date.fromisoformat(request.POST.get('date', ''))
+    except ValueError:
+        return today
+    return min(date, today)
+
+
 @login_required
 def snapshot_new(request):
-    latest = user_snapshots(request.user).first()
+    date = opened_date(request)
+    history = user_snapshots(request.user)
     # one record a day: a second one that day is an edit of the first
-    if latest and latest.date == timezone.localdate():
-        return redirect('capital:snapshot_edit', pk=latest.pk)
-    current = Snapshot(user=request.user)
-    return (edit_snapshot(request, current, source=latest)
+    taken = history.filter(date=date).first()
+    if taken and request.method != 'POST':
+        return redirect('capital:snapshot_edit', pk=taken.pk)
+    current = Snapshot(user=request.user, date=date)
+    previous = history.filter(date__lt=date).first()
+    return (edit_snapshot(request, current, source=previous)
             or redirect(f'{reverse("capital:overview")}?saved=1'))
 
 

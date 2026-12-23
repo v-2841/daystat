@@ -123,9 +123,11 @@ spoil the total. The current ones load from Yahoo Finance by themselves, for all
 the copied currencies at once and for a new one as soon as it is picked, with
 the previous rate shown below. A button next to every rate reloads only that
 one, and every rate can be corrected by hand. The rates are stored with the
-record, so old totals never change. An old record can be edited, but its date
-stays, and the rates there neither load nor reload: the current ones have
-nothing to do with it.
+record, so old totals never change. A form left open past midnight still saves
+to the day it was opened on, and one sent again after «back» in the browser
+replaces the record of that day. An old record can be edited, but its date stays,
+and the rates there neither load nor reload: the current ones have nothing to do
+with it.
 
 Currencies are added on the «Валюты» tab by their Yahoo Finance symbol, without
 touching the code: `EURUSD=X`, `USDRUB=X`, `BTC-USD`. The symbol is checked on

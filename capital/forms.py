@@ -158,6 +158,7 @@ class RatesForm(forms.Form):
             (asset for asset in assets if not asset.is_dollar),
             key=lambda asset: alphabetical(asset.name),
         )
+        self.saved = saved
         self.previous = previous
         for asset in self.assets:
             if asset.pk in saved:
@@ -180,9 +181,17 @@ class RatesForm(forms.Form):
                 and asset.shown_rate(self.previous[asset.pk]),
             }
 
+    def stored_rate(self, asset):
+        # an untouched rate stays as it is: one shown reversed is rounded, and
+        # the way back would shift the total of an old record
+        name = str(asset.pk)
+        if asset.pk in self.saved and name not in self.changed_data:
+            return self.saved[asset.pk]
+        return asset.stored_rate(self.cleaned_data[name])
+
     def values(self, used):
         """The rates of the used assets to store: [(asset, value), …]."""
         return [
-            (asset, asset.stored_rate(self.cleaned_data[str(asset.pk)]))
+            (asset, self.stored_rate(asset))
             for asset in self.assets if asset in used
         ]
