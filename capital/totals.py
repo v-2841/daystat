@@ -1,7 +1,7 @@
 from collections import defaultdict
 from decimal import Decimal
 
-from capital.models import Holding
+from daystats.models import alphabetical
 
 
 class Totals:
@@ -9,14 +9,19 @@ class Totals:
 
     def __init__(self, snapshot):
         self.snapshot = snapshot
-        self.prices = {
-            rate.asset_id: rate.price for rate in snapshot.rates.all()
-        }
+        self.rates = sorted(
+            snapshot.rates.all(),
+            key=lambda rate: alphabetical(rate.asset.name),
+        )
+        self.prices = {rate.asset_id: rate.price for rate in self.rates}
         self.amounts = defaultdict(Decimal)
         self.total = Decimal()
         self.volatile = Decimal()
-        groups = {kind: [] for kind in Holding.Kind}
-        for holding in snapshot.holdings.all():
+        groups = defaultdict(list)
+        for holding in sorted(
+            snapshot.holdings.all(),
+            key=lambda holding: holding.sort_key,
+        ):
             asset = holding.asset
             if asset.is_dollar:
                 self.prices[asset.pk] = Decimal(1)
@@ -25,18 +30,14 @@ class Totals:
             self.total += holding.dollars
             if asset.volatile:
                 self.volatile += holding.dollars
-            groups[holding.kind].append(holding)
+            groups[holding.get_kind_display()].append(holding)
         self.groups = [
             {
-                'name': kind.label,
+                'name': name,
                 'total': sum(holding.dollars for holding in holdings),
-                'holdings': sorted(
-                    holdings,
-                    key=lambda holding: holding.dollars,
-                    reverse=True,
-                ),
+                'holdings': holdings,
             }
-            for kind, holdings in groups.items() if holdings
+            for name, holdings in groups.items()
         ]
 
     @property

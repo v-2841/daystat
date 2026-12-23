@@ -132,9 +132,11 @@ marked as volatile is counted separately, and one used in records cannot be
 deleted.
 
 The page shows the total, the total without the volatile assets, a subtotal for
-every kind, and a chart over all records. The change since the previous record
-is split in two: what the old amounts gained or lost because of the rates, and
-the rest, which is money added or spent.
+every kind, and a chart over all records. The kinds, the places within them,
+the currencies of one place, and the rates go in alphabetical order, in the form
+as well. The change since the previous record is split in two: what the old
+amounts gained or lost because of the rates, and the rest, which is money added
+or spent.
 
 ### User Account
 

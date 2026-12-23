@@ -106,7 +106,10 @@ def edit_snapshot(request, current, source=None):
             'asset': holding.asset_id,
             'amount': holding.amount,
         }
-        for holding in source.holdings.all()
+        for holding in sorted(
+            source.holdings.all(),
+            key=lambda holding: holding.sort_key,
+        )
     ] if source and not data else None
     holdings = HoldingFormSet(
         data,

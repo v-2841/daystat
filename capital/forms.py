@@ -7,6 +7,7 @@ from django.forms.models import BaseInlineFormSet, inlineformset_factory
 
 from capital.models import Asset, Holding, Snapshot
 from capital.quotes import QuoteError, QuoteMissing, get_quote
+from daystats.models import alphabetical
 
 
 SYMBOL = re.compile(r'[A-Z0-9.^=-]+')
@@ -105,6 +106,16 @@ class HoldingForm(forms.ModelForm):
 
 
 class BaseHoldingFormSet(BaseInlineFormSet):
+    def get_queryset(self):
+        # sorted in python: SQLite orders cyrillic by code points; a form
+        # sent back with errors keeps the rows as they were on the screen
+        if not hasattr(self, '_queryset'):
+            self._queryset = sorted(
+                super().get_queryset().select_related('asset'),
+                key=lambda holding: holding.sort_key,
+            )
+        return self._queryset
+
     def used_assets(self):
         return {
             form.cleaned_data['asset'] for form in self.forms
@@ -134,7 +145,10 @@ class RatesForm(forms.Form):
 
     def __init__(self, *args, assets, used, previous, **kwargs):
         super().__init__(*args, **kwargs)
-        self.assets = [asset for asset in assets if not asset.is_dollar]
+        self.assets = sorted(
+            (asset for asset in assets if not asset.is_dollar),
+            key=lambda asset: alphabetical(asset.name),
+        )
         self.previous = previous
         for asset in self.assets:
             self.fields[str(asset.pk)] = AmountField(
