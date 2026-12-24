@@ -1,4 +1,3 @@
-from django.core.exceptions import ValidationError
 from django.forms import ModelForm, RadioSelect, TextInput
 from django.forms.models import ModelChoiceIterator
 
@@ -20,9 +19,17 @@ class DaystatForm(ModelForm):
         super().__init__(*args, **kwargs)
         for field, placeholder in self.PLACEHOLDERS.items():
             self.fields[field].widget.attrs['placeholder'] = placeholder
+        for field in self.fields.values():
+            field.show_hidden_initial = True
         # without the field a save keeps the stored cycle starts untouched
         if not tracks_cycle:
             del self.fields['period_start']
+
+    def clean(self):
+        # only what was changed on this page: the rest may have been saved
+        # from another tab since it was opened
+        return {name: value for name, value in self.cleaned_data.items()
+                if name in self.changed_data}
 
 
 class AlphabeticalIterator(ModelChoiceIterator):
@@ -62,16 +69,3 @@ class ExpenseCategoryForm(ModelForm):
         widgets = {
             'name': TextInput(attrs={'placeholder': 'Например, продукты'}),
         }
-
-    def clean_name(self):
-        name = self.cleaned_data['name']
-        taken = (
-            ExpenseCategory.objects
-            .filter(user_id=self.instance.user_id)
-            .exclude(pk=self.instance.pk)
-            .values_list('name', flat=True)
-        )
-        # compared in python: sqlite lower() leaves cyrillic as is
-        if name.casefold() in {other.casefold() for other in taken}:
-            raise ValidationError('Такая категория уже есть')
-        return name

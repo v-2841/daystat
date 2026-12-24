@@ -42,7 +42,6 @@ PREDICTION_HORIZON = datetime.timedelta(days=365)
 # than a real cycle, so it is left out of the prediction
 CYCLE_DAYS_MIN = 15
 CYCLE_DAYS_MAX = 60
-UNCATEGORIZED = 'Без категории'
 SMOOTHING_WINDOWS = {
     '6months': 5,
     'year': 10,
@@ -503,12 +502,11 @@ def chart_api(request, type, range):
 
     dataset = {}
     today = timezone.localdate()
-    start = today - DATE_RANGE[range]
-    end = today
     daystats = Daystat.objects.filter(
         user=request.user,
-        date__gte=start,
-        date__lte=end,
+        # today is one of the seven days of a week
+        date__gt=today - DATE_RANGE[range],
+        date__lte=today,
     ).order_by('date')
     if type == 'weight':
         dataset['title'] = 'Вес, кг'
@@ -667,7 +665,7 @@ def breakdown_line(expense):
         return expense.category.name
     if expense.note and expense.note.strip():
         return expense.note.strip()
-    return UNCATEGORIZED
+    return ExpenseCategory.NONE
 
 
 def build_breakdown(items):
@@ -681,7 +679,7 @@ def build_breakdown(items):
             name = line
         totals[key] = (name, total + item.value)
     # a period of bare amounts needs no breakdown
-    if set(totals) == {alphabetical(UNCATEGORIZED)}:
+    if set(totals) == {alphabetical(ExpenseCategory.NONE)}:
         return []
     return sorted(totals.values(), key=lambda pair: pair[1], reverse=True)
 
@@ -757,9 +755,9 @@ def period_expenses(user, first_day, end_day):
 def expenses_week(request, year, week):
     try:
         monday = datetime.date.fromisocalendar(year, week, 1)
-        next_monday = monday + datetime.timedelta(days=7)
-    except (ValueError, OverflowError):
+    except ValueError:
         raise Http404('Нет такой недели')
+    next_monday = monday + datetime.timedelta(days=7)
     sunday = next_monday - datetime.timedelta(days=1)
     if monday.month == sunday.month:
         dates = f'{monday.day}–{format_date(sunday)}'
@@ -785,10 +783,10 @@ def expenses_week(request, year, week):
 def expenses_month(request, year, month):
     try:
         first_day = datetime.date(year, month, 1)
-        # 31 days from the 1st always land in the next month
-        end_day = (first_day + datetime.timedelta(days=31)).replace(day=1)
-    except (ValueError, OverflowError):
+    except ValueError:
         raise Http404('Нет такого месяца')
+    # 31 days from the 1st always land in the next month
+    end_day = (first_day + datetime.timedelta(days=31)).replace(day=1)
     expenses = period_expenses(request.user, first_day, end_day)
     context = {
         'title': f'{MONTH_NAMES[month].capitalize()} {year}',

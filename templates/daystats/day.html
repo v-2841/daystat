@@ -74,11 +74,7 @@
                             <span class="muted block text-xs">начало нового цикла</span>
                         </span>
                     </label>
-                    <input class="switch shrink-0"
-                           type="checkbox"
-                           name="period_start"
-                           id="id_period_start"
-                           {% if form.period_start.value %}checked{% endif %}>
+                    {{ form.period_start|field_class:"switch shrink-0" }}
                 </div>
             {% endif %}
             <div class="mt-4 flex justify-center">

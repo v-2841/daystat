@@ -5,7 +5,8 @@
 {% endblock title %}
 {% block content %}
     <h1 class="page-title mb-4">Аналитика</h1>
-    <nav class="mb-4 -mx-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0">
+    <nav class="mb-4 -mx-3 overflow-x-auto px-3 pb-1 sm:mx-0 sm:px-0"
+         aria-label="Аналитика">
         <div class="segment w-max">
             <a class="segment-item"
                href="?tab=trends"
@@ -74,22 +75,22 @@
                     </div>
                 </div>
             </div>
-            <p class="alert alert-error mb-2 empty:hidden"
-               id="chart-status"
-               role="status"></p>
+            <p class="alert mb-2 empty:hidden" id="chart-status" role="status"></p>
             <div class="h-[320px] sm:h-[420px]">
-                <canvas id="myChart"></canvas>
+                <canvas id="myChart"
+                        role="img"
+                        aria-label="График веса или калорий по дням; средние по неделям — на вкладке «Недели»"></canvas>
             </div>
         </section>
     {% elif tab == "cycle" %}
         <section class="card">
             <h2 class="mb-1 text-lg">Длина цикла и вес</h2>
             <p class="muted mb-3 text-sm">Точка цикла стоит на дате следующего начала — тогда его длина становится известна.</p>
-            <p class="alert alert-error mb-2 empty:hidden"
-               id="chart-status"
-               role="status"></p>
+            <p class="alert mb-2 empty:hidden" id="chart-status" role="status"></p>
             <div class="h-[320px] sm:h-[420px]">
-                <canvas id="cycleWeightChart"></canvas>
+                <canvas id="cycleWeightChart"
+                        role="img"
+                        aria-label="График длины цикла и веса по датам"></canvas>
             </div>
         </section>
     {% else %}

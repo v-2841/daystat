@@ -3,7 +3,7 @@
     const canvas = document.getElementById("cycleWeightChart");
     if (!canvas || !window.DaystatCharts) return;
 
-    const { palette, fade, baseOptions, register, applyTheme } =
+    const { palette, fade, baseOptions, register, applyTheme, say, fail } =
         window.DaystatCharts;
     const colors = palette();
     const options = baseOptions();
@@ -74,13 +74,9 @@
             chart.data.datasets[0].data = data.datasets[0].data;
             chart.data.datasets[1].data = data.datasets[1].data;
             chart.update();
-        })
-        .catch((error) => {
-            console.error("Не удалось загрузить данные:", error);
-            const status = document.getElementById("chart-status");
-            if (status) {
-                status.textContent =
-                    "Не удалось загрузить данные. Попробуйте обновить страницу.";
+            if (!data.datasets[0].data.length) {
+                say("Длина цикла появится, когда будут отмечены два начала");
             }
-        });
+        })
+        .catch(fail);
 })();

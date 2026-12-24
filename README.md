@@ -39,9 +39,10 @@ switch is shown to women only; a save made without it keeps the stored cycle
 starts as they are.
 
 Past days are available through dated URLs, so existing records can be edited
-after the fact. Future dates are intentionally blocked with a separate page,
-because the app is designed around recording known daily data rather than
-planning future entries.
+after the fact. A save changes only the fields edited on the page, so two open
+tabs do not undo each other. Future dates are intentionally blocked with a
+separate page, because the app is designed around recording known daily data
+rather than planning future entries.
 
 ### Calendar
 
@@ -98,9 +99,10 @@ week's list, marked, but is left out of every weekly total: the home tile, the
 current week, and the weekly summary. The monthly summary still counts it.
 
 Every user keeps their own list of categories on the «Категории» tab: add,
-rename, or delete them there. Names are unique per user regardless of case.
-A category is optional, so expenses recorded before categories existed stay
-uncategorized, and deleting a category keeps its expenses without one.
+rename, or delete them there. Names are unique per user regardless of case and
+of «ё», as the summaries join them, and «Без категории» is taken. A category is
+optional, so expenses recorded before categories existed stay uncategorized, and
+deleting a category keeps its expenses without one.
 
 There are also weekly and monthly expense summary pages. They group expenses by
 calendar period, total the values, and break the total down by category. An
@@ -129,14 +131,14 @@ to the day it was opened on. An old record can be edited, but its date stays,
 and the rates there neither load nor reload: the current ones have nothing to do
 with it.
 
-Currencies are added on the «Валюты» tab by typing a name. The hints come from
-two places: all the currencies, the main coins, gold, and silver are listed in
 A save replaces the whole record with what is on the page. A page that was
 opened before the record was saved from another tab comes back with a warning
 first, and only the second save replaces it. A rate is sent under the name of
 its symbol and unit (`Asset.rate_key`), so a number typed before the unit was
 changed in another tab is asked for again and never read in the wrong unit.
 
+Currencies are added on the «Валюты» tab by typing a name. The hints come from
+two places: all the currencies, the main coins, gold, and silver are listed in
 `capital/catalog.py`, and stocks, funds, and other coins are looked up by the
 search of Yahoo Finance, which understands English only. The coins keep their
 English names, as the stocks do, and are found by the Russian ones too. A picked

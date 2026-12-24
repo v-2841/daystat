@@ -3,7 +3,7 @@
     const canvas = document.getElementById("myChart");
     if (!canvas || !window.DaystatCharts) return;
 
-    const { palette, fade, baseOptions, register, applyTheme } =
+    const { palette, fade, baseOptions, register, applyTheme, say, fail } =
         window.DaystatCharts;
     const typeButtons = document.querySelectorAll('input[name="type"]');
     const rangeButtons = document.querySelectorAll('input[name="range"]');
@@ -134,7 +134,9 @@
                     tension: 0.4,
                     fill: true,
                     backgroundColor: (ctx) => fade(ctx, palette().accent),
-                    pointRadius: 0,
+                    // a single day makes no line
+                    pointRadius: (ctx) => (ctx.dataset.data.length === 1 ? 4.5 : 0),
+                    pointBackgroundColor: colors.accent,
                     pointHoverRadius: 5,
                     pointHoverBorderWidth: 2,
                     pointHoverBackgroundColor: colors.accent,
@@ -151,6 +153,7 @@
     register(chart, (instance, next) => {
         const [line, ...keys] = instance.data.datasets;
         line.borderColor = next.accent;
+        line.pointBackgroundColor = next.accent;
         line.pointHoverBackgroundColor = next.accent;
         keys.forEach((dataset) => {
             dataset.pointBackgroundColor = next.accent;
@@ -163,8 +166,15 @@
         applyTheme(instance, next, ["x", "y"]);
     });
 
-    const status = document.getElementById("chart-status");
     let pending = null;
+
+    const show = ({ data, highs, lows }) => {
+        [data, highs, lows].forEach((points, index) => {
+            chart.data.datasets[index].data = points;
+        });
+        chart.update();
+        canvas.classList.remove("opacity-40");
+    };
 
     const load = () => {
         const type = selected(typeButtons);
@@ -173,7 +183,9 @@
         // a slower earlier request must not overwrite the current range
         pending?.abort();
         pending = new AbortController();
-        if (status) status.textContent = "";
+        say("");
+        // until the answer comes it is the chart of the previous choice
+        canvas.classList.add("opacity-40");
         fetch(`/chart/${type}/${range}/`, { signal: pending.signal })
             .then((response) => {
                 if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -183,19 +195,13 @@
                 canvas.dataset.unit = type === "weight" ? "кг" : "ккал";
                 // «56,0» next to «56,9», not «56»
                 chart.options.plugins.keyLabels.digits = type === "weight" ? 1 : 0;
-                const [line, highs, lows] = chart.data.datasets;
-                line.data = data.data;
-                highs.data = data.highs;
-                lows.data = data.lows;
-                chart.update();
+                show(data);
+                if (!data.data.length) say("За этот период записей нет");
             })
             .catch((error) => {
                 if (error.name === "AbortError") return;
-                console.error("Не удалось загрузить данные:", error);
-                if (status) {
-                    status.textContent =
-                        "Не удалось загрузить данные. Попробуйте обновить страницу.";
-                }
+                show({ data: [], highs: [], lows: [] });
+                fail(error);
             });
     };
 

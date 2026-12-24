@@ -28,6 +28,10 @@ class ExpenseCategoryAdmin(admin.ModelAdmin):
     list_filter = ['user']
     search_fields = ['name']
 
+    def get_readonly_fields(self, request, obj=None):
+        # its expenses belong to the same user
+        return ['user'] if obj else []
+
 
 @admin.register(Expense)
 class ExpenseAdmin(admin.ModelAdmin):

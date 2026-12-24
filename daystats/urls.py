@@ -1,8 +1,16 @@
-from django.urls import path
+from django.urls import path, register_converter
+from django.urls.converters import IntConverter
 from django.views.generic import RedirectView
 
 from daystats import views
 
+
+class YearConverter(IntConverter):
+    """Years far from the edges of the calendar, where dates overflow."""
+    regex = '[12][0-9]{3}'
+
+
+register_converter(YearConverter, 'year')
 
 app_name = 'daystats'
 urlpatterns = [
@@ -17,10 +25,10 @@ urlpatterns = [
          views.cycle_weight_chart_api, name='cycle_weight_chart_api'),
     path('expense_edit/<int:pk>/', views.expense_edit, name='expense_edit'),
     path('expenses/weeks/', views.expenses_weeks, name='expenses_weeks'),
-    path('expenses/weeks/<int:year>/<int:week>/', views.expenses_week,
+    path('expenses/weeks/<year:year>/<int:week>/', views.expenses_week,
          name='expenses_week'),
     path('expenses/months/', views.expenses_months, name='expenses_months'),
-    path('expenses/months/<int:year>/<int:month>/', views.expenses_month,
+    path('expenses/months/<year:year>/<int:month>/', views.expenses_month,
          name='expenses_month'),
     path('expenses/', views.expenses, name='expenses'),
     path('expenses/categories/', views.expense_categories,

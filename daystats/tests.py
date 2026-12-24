@@ -65,23 +65,50 @@ class PageTests(SiteTestCase):
     def test_wrong_addresses(self):
         for page in ('/daystats/2026-02-31/', '/daystats/yesterday/',
                      '/expenses/weeks/2026/60/', '/expenses/months/2026/13/',
+                     # midnight of that day is before the first one in UTC
+                     '/expenses/weeks/1/1/', '/expenses/months/1/1/',
                      '/chart/height/week/', '/chart/weight/century/'):
             with self.subTest(page):
                 self.assertMissing(page)
 
 
 class DiaryTests(SiteTestCase):
-    def save(self, date, **values):
+    def save(self, date, seen=(), **values):
+        """Sends the form; seen is what the page showed when it was opened."""
+        for name, value in dict(seen).items():
+            values[f'initial-{name}'] = value
         return self.client.post(f'/daystats/{date}/', values)
 
     def test_day_is_saved_once(self):
         today = timezone.localdate()
         response = self.save(today, weight='70.5', calories='2100')
         self.assertRedirects(response, '/day/?saved=1')
-        self.save(today, weight='71', calories='')
+        self.save(today, {'weight': '70.5', 'calories': '2100'},
+                  weight='71', calories='')
         day = Daystat.objects.get(user=self.user)
         self.assertEqual((day.date, day.weight, day.calories),
                          (today, 71, None))
+
+    def test_two_tabs_do_not_undo_each_other(self):
+        date = datetime.date(2026, 1, 10)
+        Daystat.objects.create(user=self.user, date=date, weight=100.5,
+                               period_start=True)
+        seen = {'weight': '100.5', 'calories': '', 'period_start': 'True'}
+        self.save(date, seen, weight='89.5', calories='', period_start='on')
+        self.save(date, seen, weight='100.5', calories='2222')
+        day = Daystat.objects.get()
+        self.assertEqual((day.weight, day.calories, day.period_start),
+                         (89.5, 2222, False))
+
+    def test_page_tells_what_it_has_shown(self):
+        Daystat.objects.create(user=self.user, weight=80.5,
+                               date=datetime.date(2026, 1, 10))
+        self.assertContains(
+            self.assertOpens('/daystats/2026-01-10/'),
+            '<input type="hidden" name="initial-weight" value="80.5"'
+            ' id="initial-id_weight">',
+            html=True,
+        )
 
     def test_browsing_leaves_no_records(self):
         self.assertOpens('/daystats/2026-01-10/')
@@ -174,7 +201,7 @@ class AnalyticsTests(SiteTestCase):
     def test_chart_has_only_own_days_of_the_range(self):
         today = timezone.localdate()
         for user, days, weight in ((self.user, 0, 70), (self.user, 3, 72),
-                                   (self.user, 40, 90), (self.other, 1, 50)):
+                                   (self.user, 7, 90), (self.other, 1, 50)):
             Daystat.objects.create(user=user, weight=weight,
                                    date=today - days * DAY)
         chart = self.assertOpens('/chart/weight/week/').json()
@@ -270,10 +297,15 @@ class ExpenseTests(SiteTestCase):
         self.assertFalse(Expense.objects.exists())
 
     def test_category_names_are_unique_whatever_the_case(self):
-        response = self.client.post('/expenses/categories/', {'name': 'ЕДА'})
-        self.assertContains(response, 'Такая категория уже есть')
+        ExpenseCategory.objects.create(user=self.user, name='Всё')
+        for name in ('ЕДА', 'все', 'без категории'):
+            with self.subTest(name):
+                self.assertContains(
+                    self.client.post('/expenses/categories/', {'name': name}),
+                    'Такая категория уже есть',
+                )
         self.client.post('/expenses/categories/', {'name': 'Дом'})
-        self.assertEqual(ExpenseCategory.objects.count(), 2)
+        self.assertEqual(ExpenseCategory.objects.count(), 3)
 
     def test_deleted_category_leaves_its_expenses(self):
         expense = self.spend(100, category=self.food)

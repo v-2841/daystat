@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -86,6 +87,9 @@ class ExpenseCategory(models.Model):
         verbose_name='Название',
     )
 
+    # where the expenses with neither a category nor a note go
+    NONE = 'Без категории'
+
     class Meta:
         ordering = ['name', 'user']
         verbose_name = 'Категория расходов'
@@ -99,6 +103,14 @@ class ExpenseCategory(models.Model):
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        # compared as the summaries join them: «Все» and «Всё» are one line
+        taken = ExpenseCategory.objects.filter(
+            user_id=self.user_id,
+        ).exclude(pk=self.pk).values_list('name', flat=True)
+        if alphabetical(self.name) in map(alphabetical, [self.NONE, *taken]):
+            raise ValidationError({'name': 'Такая категория уже есть'})
 
 
 class Expense(models.Model):
@@ -146,6 +158,12 @@ class Expense(models.Model):
     def __str__(self):
         local_time = timezone.localtime(self.created_at)
         return f'{self.user} | {local_time.strftime("%d %B %Y г. %H:%M")}'
+
+    def clean(self):
+        if self.category and self.category.user_id != self.user_id:
+            raise ValidationError({
+                'category': 'Это категория другого пользователя',
+            })
 
     @property
     def week(self):

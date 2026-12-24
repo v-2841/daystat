@@ -38,7 +38,8 @@ window.DaystatCharts = (() => {
                     : 900,
                 easing: "easeOutQuart",
             },
-            interaction: { mode: "index", intersect: false },
+            // by the date: the lines of a chart may have different ones
+            interaction: { mode: "nearest", axis: "x", intersect: false },
             plugins: {
                 legend: {
                     display: false,
@@ -102,6 +103,18 @@ window.DaystatCharts = (() => {
         }
     };
 
+    // the line above a chart tells why there is nothing on it
+    const say = (text, failed = false) => {
+        const status = document.getElementById("chart-status");
+        status.textContent = text;
+        status.classList.toggle("alert-error", failed);
+    };
+
+    const fail = (error) => {
+        console.error("Не удалось загрузить данные:", error);
+        say("Не удалось загрузить данные. Попробуйте обновить страницу.", true);
+    };
+
     const register = (chart, restyle) => {
         charts.push({ chart, restyle });
     };
@@ -113,5 +126,5 @@ window.DaystatCharts = (() => {
         });
     });
 
-    return { palette, fade, baseOptions, register, applyTheme };
+    return { palette, fade, baseOptions, register, applyTheme, say, fail };
 })();

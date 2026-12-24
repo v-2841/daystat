@@ -111,3 +111,21 @@ class AdminTests(SiteTestCase):
             with self.subTest(query):
                 page = self.assertOpens(f'/admin/capital/snapshot/{query}')
                 self.assertEqual(page.context['cl'].result_count, count)
+
+    def test_capital_is_only_shown(self):
+        snapshot = Snapshot.objects.first()
+        for page in ('snapshot', 'asset'):
+            self.assertEqual(
+                self.client.get(f'/admin/capital/{page}/add/').status_code,
+                403,
+            )
+        url = f'/admin/capital/snapshot/{snapshot.pk}/change/'
+        self.assertNotContains(self.assertOpens(url), 'name="_save"')
+
+    def test_owners_do_not_mix(self):
+        foreign = ExpenseCategory.objects.get(user=self.other)
+        response = self.client.post('/admin/daystats/expense/add/', {
+            'user': self.user.pk, 'value': 1234, 'category': foreign.pk,
+            'created_at_0': '24.12.2026', 'created_at_1': '10:00',
+        })
+        self.assertContains(response, 'категория другого пользователя')
