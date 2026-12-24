@@ -1,0 +1,10 @@
+<nav class="mb-3" aria-label="Финансы">
+    <div class="segment">
+        <a class="segment-item"
+           href="{% url 'daystats:expenses' %}"
+           {% if section == "expenses" %}aria-current="page"{% endif %}>Расходы</a>
+        <a class="segment-item"
+           href="{% url 'capital:overview' %}"
+           {% if section == "capital" %}aria-current="page"{% endif %}>Капитал</a>
+    </div>
+</nav>

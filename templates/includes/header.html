@@ -1,6 +1,7 @@
 {% load static ui %}
 <div class="sticky top-0 z-40 px-3 pt-3 sm:px-5 sm:pt-4">
-    <nav class="glass glass-sheen mx-auto flex max-w-5xl items-center gap-2 px-3 py-2 sm:px-4">
+    <nav class="glass glass-sheen mx-auto flex max-w-5xl items-center gap-2 px-3 py-2 sm:px-4"
+         aria-label="Разделы">
         <a class="group flex shrink-0 items-center gap-2 rounded-full px-1.5 py-1"
            href="{% if request.user.is_authenticated %}{% url 'daystats:home' %}{% else %}{% url 'users:login' %}{% endif %}">
             <img class="h-9 w-9 transition-transform duration-500 group-hover:-rotate-6 group-hover:scale-110"
