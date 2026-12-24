@@ -34,6 +34,8 @@
                 const above = dataset.keyPoint === "high";
                 ctx.textBaseline = above ? "bottom" : "top";
                 chart.getDatasetMeta(index).data.forEach((point, i) => {
+                    // still outside the plot: it flies in with the first line
+                    if (point.x < chartArea.left - 1) return;
                     const text = number.format(dataset.data[i][1]);
                     const half = ctx.measureText(text).width / 2;
                     // the first and the last day would push it off the plot

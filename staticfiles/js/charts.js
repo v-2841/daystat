@@ -37,6 +37,14 @@ window.DaystatCharts = (() => {
                     ? 0
                     : 900,
                 easing: "easeOutQuart",
+                // the first time the line waits at the start: the page is still
+                // fading in, and the first frame of a chart takes the longest
+                delay: 300,
+                onComplete: ({ chart }) => {
+                    if (chart.data.datasets.some(({ data }) => data.length)) {
+                        chart.options.animation.delay = 0;
+                    }
+                },
             },
             // by the date: the lines of a chart may have different ones
             interaction: { mode: "nearest", axis: "x", intersect: false },
