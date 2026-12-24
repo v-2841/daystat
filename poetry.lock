@@ -480,14 +480,14 @@ sqlparse = ">=0.2"
 
 [[package]]
 name = "django-tailwind-cli"
-version = "4.12.0"
+version = "4.13.0"
 description = "Django and Tailwind integration based on the prebuilt Tailwind CSS CLI."
 optional = false
 python-versions = ">=3.10"
 groups = ["main"]
 files = [
-    {file = "django_tailwind_cli-4.12.0-py3-none-any.whl", hash = "sha256:af3ce4a9357bd17b8853c111b63c4cb29f459e1b0d071c8be1c205cb13c252fd"},
-    {file = "django_tailwind_cli-4.12.0.tar.gz", hash = "sha256:10ff34b704d07186f7a7f7c06f9e4f551ffb6c0a4080dceb954f7a3cf6bbbd2c"},
+    {file = "django_tailwind_cli-4.13.0-py3-none-any.whl", hash = "sha256:4b7707afd2da41447d8940fcfe111c9c47f5856fa0817837d409f5e9f128a5e1"},
+    {file = "django_tailwind_cli-4.13.0.tar.gz", hash = "sha256:5a7ad9b6f2f25eedcd1dedeef6923cf8be2a0aab09640a17c4a30e493d06a75c"},
 ]
 
 [package.dependencies]
@@ -1799,4 +1799,4 @@ repair = ["scikit-learn (>=1.0)", "scipy (>=1.6.3)"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.13,<3.16"
-content-hash = "bbc674808e093c87fc37062e53c89b8a9e2e95cf01b07dbb1a087b6da549fb09"
+content-hash = "c94e748b72c8818a894007b6ca2b5db8339478890da898485828cb4ba1d189f9"

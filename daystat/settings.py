@@ -112,6 +112,8 @@ STORAGES = {
 # @import "tailwindcss" would fail the hashing in collectstatic
 TAILWIND_CLI_SRC_CSS = os.path.join(BASE_DIR, 'assets', 'css', 'source.css')
 TAILWIND_CLI_DIST_CSS = 'css/tailwind.css'
+# the newest 4.x.x: an image build must not bring Tailwind CSS 5 by itself
+TAILWIND_CLI_VERSION = '4'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

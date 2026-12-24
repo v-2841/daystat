@@ -313,9 +313,10 @@ Docker image and runs the tests inside it. The tests never ask Yahoo Finance, so
 after an update of `yfinance` look whether the rates load on the capital page.
 Merging changes nothing on the server until the deploy workflow is started.
 
-Not covered: Tailwind CSS itself, which every image build takes in the latest
-version, the scripts in `staticfiles/js/vendor/`, and a new Python, which is set
-by hand in the `Dockerfile` and in `requires-python`.
+Not covered: Tailwind CSS itself, which every image build takes in the newest 4.x
+version (`TAILWIND_CLI_VERSION` in the settings), the scripts in
+`staticfiles/js/vendor/`, and a new Python, which is set by hand in the
+`Dockerfile` and in `requires-python`.
 
 ## Main Routes
 
