@@ -6,11 +6,7 @@
 {% block content %}
     <h1 class="page-title mb-4">Финансы</h1>
     {% include "includes/capital_tabs.html" %}
-    <a class="btn btn-primary mb-4 w-full sm:w-auto"
-       href="{% url 'capital:snapshot_new' %}">
-        {% icon "plus" "icon w-5 h-5" %}
-        <span>Новая запись</span>
-    </a>
+    {% include "includes/capital_new.html" %}
     {% if rows %}
         <section class="card p-0 sm:p-0">
             <h2 class="px-5 pt-5 text-lg">Все записи</h2>

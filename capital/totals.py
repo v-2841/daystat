@@ -13,7 +13,7 @@ class Totals:
             snapshot.rates.all(),
             key=lambda rate: alphabetical(rate.asset.name),
         )
-        self.prices = {rate.asset_id: rate.price for rate in self.rates}
+        self.prices = {rate.asset_id: rate.value for rate in self.rates}
         self.amounts = defaultdict(Decimal)
         self.total = Decimal()
         self.volatile = Decimal()

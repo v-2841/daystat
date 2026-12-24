@@ -25,7 +25,8 @@ records into calendar markers, predictions, charts, and summary tables.
 - A gender setting in the profile: men's profiles hide everything about the
   cycle and use a blue palette instead of the pink one.
 - Django admin for users, `Daystat`, `Expense`, expense categories, and capital
-  records, with filters by user, date, and other fields.
+  records, with filters by user, date, and other fields. Capital is only shown
+  there: the site itself keeps every place together with its rate.
 
 ## Functional Overview
 
@@ -124,36 +125,42 @@ the copied currencies at once and for a new one as soon as it is picked, with
 the previous rate shown below. A button next to every rate reloads only that
 one, and every rate can be corrected by hand. The rates are stored with the
 record, so old totals never change. A form left open past midnight still saves
-to the day it was opened on, and one sent again after «back» in the browser
-replaces the record of that day. An old record can be edited, but its date stays,
+to the day it was opened on. An old record can be edited, but its date stays,
 and the rates there neither load nor reload: the current ones have nothing to do
 with it.
 
 Currencies are added on the «Валюты» tab by typing a name. The hints come from
 two places: all the currencies, the main coins, gold, and silver are listed in
+A save replaces the whole record with what is on the page. A page that was
+opened before the record was saved from another tab comes back with a warning
+first, and only the second save replaces it. A rate is sent under the name of
+its symbol and unit (`Asset.rate_key`), so a number typed before the unit was
+changed in another tab is asked for again and never read in the wrong unit.
+
 `capital/catalog.py`, and stocks, funds, and other coins are looked up by the
 search of Yahoo Finance, which understands English only. The coins keep their
 English names, as the stocks do, and are found by the Russian ones too. A picked
-hint fills in the symbol, the name, and the switches. An exact Yahoo Finance
-symbol can be typed too: `EURUSD=X`, `USDRUB=X`, `BTC-USD`. It is checked on the
-spot and has to be priced in dollars or in units per dollar; which of the two is
-detected automatically. If Yahoo Finance renames an asset, its symbol can be
-changed, and the records stay with it. The dollar is always in the list. A
-currency marked as volatile is counted separately, and one used in records
-cannot be deleted.
+hint fills in the symbol, the name, and the switches; a switch left alone
+follows Yahoo Finance even when the form is sent before its answer. An exact
+Yahoo Finance symbol can be typed too: `EURUSD=X`, `USDRUB=X`, `BTC-USD`. It is
+checked on the spot and has to be priced in dollars or in units per dollar;
+which of the two is detected automatically. If Yahoo Finance renames an asset,
+its symbol can be changed, and the records stay with it. The dollar is always in
+the list. A currency marked as volatile is counted separately, and one used in
+records cannot be deleted.
 
 A currency can show its rate the other way round: 357 AMD for a dollar instead
 of $0.0028 for a dram. The form takes the rate the same way, while the database
-keeps it as Yahoo Finance quotes it, so the totals stay the same. The switch is
-suggested for a rate below one.
+keeps every rate in dollars for a unit, whichever way Yahoo Finance quotes it.
+The switch is suggested for a rate below one.
 
 The «Обзор» tab shows the latest record in short: the total, the total without
 the volatile assets, and the change since the previous record, split in two:
-what the old amounts gained or lost because of the rates, and the rest, which
-is money added or spent. Below are the current rates of all the currencies and
-a chart over all records. The rates load after the page, so a slow answer of
-Yahoo Finance does not delay it. The places with their amounts, a subtotal for
-every kind, and the edit button are on the page of a record.
+what the old amounts gained or lost because of the rates, and the rest, which is
+money added or spent and trades. Below are the current rates of all the
+currencies and a chart over all records. The rates load after the page, so a
+slow answer of Yahoo Finance does not delay it. The places with their amounts, a
+subtotal for every kind, and the edit button are on the page of a record.
 
 The whole section, the form included, follows one order: everything goes
 alphabetically, and of several rows with the same place the larger sum in
@@ -453,19 +460,20 @@ of a user:
 
 - Yahoo Finance symbol, unique per user (`USD` for the dollar itself)
 - name
-- inverted flag: the rate is in units per dollar, as for `USDRUB=X`
-- show reversed flag: the pages show one divided by the rate
+- show reversed flag: the pages show units per dollar
 - volatile flag
 
 `Snapshot` is a capital record, one per user and date; the date is set to the
-current day on creation. It owns:
+current day on creation, and the time of the last save tells an outdated page.
+It owns:
 
 - `Holding` rows: place, kind, asset, amount (never negative, a debt is told by
   its kind)
-- `Rate` rows: the rate of every asset used in the record
+- `Rate` rows: dollars for one unit of every asset used in the record
 
 The database itself refuses an amount below zero and a rate that is not above
-zero, so the admin cannot save them either.
+zero. SQLite keeps 15 significant digits of a number, and the forms accept no
+more.
 
 ## Upgrading a Database From Before the Custom User Model
 

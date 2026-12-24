@@ -67,6 +67,9 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # a transaction takes the write lock at once, so what it has read
+        # does not change before it writes
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE'},
     }
 }
 

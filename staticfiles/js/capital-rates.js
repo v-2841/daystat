@@ -20,7 +20,7 @@
         })
         .then(({ rates }) => {
             rows.forEach((row) => {
-                const rate = rates[row.dataset.asset];
+                const rate = rates[row.dataset.key];
                 show(row, rate.text || "—", rate.note || rate.error);
             });
         })

@@ -2,7 +2,7 @@ import datetime
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import Context, Decimal
 
 
 logger = logging.getLogger(__name__)
@@ -28,26 +28,26 @@ class QuoteMissing(QuoteError):
     """Yahoo Finance has no price for the symbol."""
 
 
+class QuoteForeign(QuoteError):
+    """The price is in another currency, told by the message."""
+
+
 @dataclass(frozen=True)
 class Quote:
+    # dollars for one unit, whichever way Yahoo Finance quotes the pair
     price: Decimal
     date: datetime.date
-    currency: str
-    kind: str
     name: str
+    is_currency: bool
 
     @property
-    def is_currency(self):
-        return self.kind == 'CURRENCY'
-
-    @property
-    def inverted(self):
-        """Priced in units per dollar: the pair is «USD/RUB»."""
-        return self.is_currency and self.name.startswith('USD/')
-
-    @property
-    def is_dollar_pair(self):
-        return self.inverted or self.currency == 'USD'
+    def switches(self):
+        """How a new asset is set up, as long as the user does not choose."""
+        return {
+            'volatile': not self.is_currency,
+            # a rate below one is easier to read the other way round
+            'show_reversed': self.price < 1,
+        }
 
 
 def get_quote(symbol):
@@ -73,17 +73,19 @@ def get_quote(symbol):
     except Exception as error:
         logger.exception('Yahoo Finance failed on %s', symbol)
         raise QuoteError(symbol) from error
-    if closes.empty:
+    # the prices are 32-bit floats, digits past the seventh are noise
+    price = Decimal(f'{closes.iloc[-1]:.7g}') if len(closes) else Decimal()
+    if not price.is_finite() or price <= 0:
         raise QuoteMissing(symbol)
 
-    return Quote(
-        # the prices are 32-bit floats, digits past the seventh are noise
-        price=Decimal(f'{closes.iloc[-1]:.7g}'),
-        date=closes.index[-1].date(),
-        currency=meta.get('currency') or '',
-        kind=meta.get('instrumentType') or '',
-        name=meta.get('shortName') or meta.get('longName') or symbol,
-    )
+    name = meta.get('shortName') or meta.get('longName') or symbol
+    is_currency = meta.get('instrumentType') == 'CURRENCY'
+    if is_currency and name.startswith('USD/'):
+        # «USD/RUB» is roubles for a dollar
+        price = Context(prec=9).divide(Decimal(1), price)
+    elif meta.get('currency') != 'USD':
+        raise QuoteForeign(meta.get('currency'))
+    return Quote(price, closes.index[-1].date(), name, is_currency)
 
 
 def get_quotes(symbols):

@@ -17,17 +17,28 @@
             {% if holdings.total_error_count and not holdings.non_form_errors %}<p>Проверьте места: ошибки подписаны под строками</p>{% endif %}
         </div>
     {% endif %}
+    {% if stale %}
+        <div class="alert alert-error mb-3">
+            {% if snapshot.pk %}
+                Эту запись уже сохранили в другой вкладке, там всего {{ saved_total|usd }}. Если сохранить ещё раз, её заменит то, что на этой странице.
+                <a class="underline" href="{% url 'capital:snapshot' snapshot.pk %}">Посмотреть сохранённую</a>
+            {% else %}
+                Эту запись удалили в другой вкладке. Если сохранить ещё раз, она появится снова
+            {% endif %}
+        </div>
+    {% endif %}
     <form method="post"
           class="space-y-4"
           id="snapshot-form"
-          {% if not snapshot.pk %}data-rates-url="{% url 'capital:rates_api' %}"{% endif %}>
+          {% if loads_rates %}data-rates-url="{% url 'capital:rates_api' %}"{% endif %}>
         {% csrf_token %}
         {{ holdings.management_form }}
-        {% if not snapshot.pk %}<input type="hidden" name="date" value="{{ snapshot.date|date:'Y-m-d' }}">{% endif %}
+        <input type="hidden" name="date" value="{{ snapshot.date|date:'Y-m-d' }}">
+        <input type="hidden" name="version" value="{{ snapshot.version }}">
         <section class="card">
             <h2 class="text-lg">Где и сколько</h2>
             <div class="mt-2" id="holdings">
-                {% for row in holdings %}
+                {% for row in holdings.rows %}
                     {% include "includes/capital_holding.html" %}
                 {% endfor %}
             </div>
@@ -36,13 +47,17 @@
                 <span>Добавить место</span>
             </button>
             <p class="muted mt-3 text-xs">
-                Нужной валюты нет в списке? Сначала добавьте её на вкладке
-                <a class="text-accent font-bold" href="{% url 'capital:assets' %}">Валюты</a>
+                Нужной валюты нет в списке?
+                <a class="text-accent font-bold"
+                   href="{% url 'capital:assets' %}"
+                   target="_blank">Добавьте её</a>
+                в соседней вкладке и вернитесь: она появится здесь сама
             </p>
         </section>
         <section class="card" id="rates">
             <h2 class="text-lg">Курсы</h2>
-            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                 id="rate-list">
                 {% for row in rates.rows %}
                     <div data-rate="{{ row.asset.pk }}">
                         <label class="field-label" for="{{ row.field.id_for_label }}">
@@ -50,8 +65,7 @@
                         </label>
                         <div class="flex items-center gap-2">
                             {{ row.field|field_class:"field tabular-nums" }}
-                            {# the current rate has nothing to do with an old record #}
-                            {% if not snapshot.pk %}
+                            {% if loads_rates %}
                                 <button type="button"
                                         class="btn-icon shrink-0 disabled:pointer-events-none"
                                         data-rate-load

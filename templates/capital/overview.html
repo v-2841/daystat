@@ -7,11 +7,7 @@
     <h1 class="page-title mb-4">Финансы</h1>
     {% include "includes/capital_tabs.html" %}
     {% if snapshot %}
-        <a class="btn btn-primary mb-4 w-full sm:w-auto"
-           href="{% url 'capital:snapshot_new' %}">
-            {% icon "plus" "icon w-5 h-5" %}
-            <span>Новая запись</span>
-        </a>
+        {% include "includes/capital_new.html" %}
         {% include "includes/capital_summary.html" %}
         {% if assets %}
             {% include "includes/capital_rates.html" %}
@@ -20,7 +16,9 @@
             <section class="card mt-4">
                 <h2 class="mb-3 text-lg">По датам</h2>
                 <div class="h-[280px] sm:h-[360px]">
-                    <canvas id="capitalChart"></canvas>
+                    <canvas id="capitalChart"
+                            role="img"
+                            aria-label="График капитала по датам; те же числа — на вкладке «Записи»"></canvas>
                 </div>
             </section>
         {% endif %}

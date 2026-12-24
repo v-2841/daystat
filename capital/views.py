@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from capital.catalog import CATALOG
 from capital.forms import (AmountField, AssetForm, HoldingFormSet, RatesForm,
                            check_symbol)
-from capital.models import DOLLAR, Asset, Rate, Snapshot
+from capital.models import DOLLAR, Asset, Holding, Rate, Snapshot
 from capital.quotes import (Quote, QuoteError, QuoteMissing, find_assets,
                             get_quotes)
 from capital.totals import Totals
@@ -22,13 +22,17 @@ from daystats.models import alphabetical
 
 
 def user_assets(user):
-    """The assets of a user; the dollar is always there, without adding it."""
+    """The assets of a user by name; the dollar is always there, without
+    adding it."""
     Asset.objects.get_or_create(
         user=user,
         symbol=DOLLAR,
         defaults={'name': 'Доллар'},
     )
-    return Asset.objects.filter(user=user)
+    return sorted(
+        Asset.objects.filter(user=user),
+        key=lambda asset: alphabetical(asset.name),
+    )
 
 
 def user_snapshots(user):
@@ -57,10 +61,11 @@ def overview(request):
     history = list(user_snapshots(request.user))
     context = {
         # their current rates load after the page, see rates_api
-        'assets': sorted(
-            Asset.objects.filter(user=request.user).exclude(symbol=DOLLAR),
-            key=lambda asset: alphabetical(asset.name),
-        ),
+        'assets': [
+            asset for asset in user_assets(request.user)
+            if not asset.is_dollar
+        ],
+        'today': timezone.localdate(),
         'tab': 'overview',
         'saved': request.GET.get('saved') == '1',
     }
@@ -89,6 +94,9 @@ def snapshots(request):
     ]
     context = {
         'rows': rows,
+        # the latest record, to tell whether today has one
+        'snapshot': history[0].snapshot if history else None,
+        'today': timezone.localdate(),
         'tab': 'snapshots',
     }
     return render(request, 'capital/snapshots.html', context)
@@ -104,12 +112,27 @@ def snapshot(request, pk):
     return render(request, 'capital/snapshot.html', context)
 
 
-def edit_snapshot(request, current, source=None):
-    """The form of a snapshot; a new one starts as a copy of the source."""
+def save_snapshot(snapshot, holdings, rates):
+    """The form lists every place of the day, so all of them are replaced."""
+    snapshot.save()
+    snapshot.holdings.all().delete()
+    snapshot.rates.all().delete()
+    Holding.objects.bulk_create(
+        Holding(snapshot=snapshot, **row) for row in holdings.filled()
+    )
+    Rate.objects.bulk_create(
+        Rate(snapshot=snapshot, asset=asset, value=rates.stored_rate(asset))
+        for asset in rates.assets if asset in holdings.used_assets()
+    )
+
+
+def edit_snapshot(request, current, source, saved_url):
+    """The form of the record of a day; a new one starts as a copy of the
+    source, the previous record."""
     is_new = current.pk is None
     assets = user_assets(request.user)
     data = request.POST or None
-    copied = [
+    rows = [
         {
             'kind': holding.kind,
             'place': holding.place,
@@ -117,61 +140,46 @@ def edit_snapshot(request, current, source=None):
             'amount': holding.amount,
         }
         for holding in Totals(source).holdings
-    ] if source and not data else None
+    ] if source else [{}]
     holdings = HoldingFormSet(
         data,
-        instance=current,
-        initial=copied,
+        prefix='holdings',
+        initial=None if data else rows,
         form_kwargs={'assets': assets},
     )
-    if is_new:
-        holdings.extra = len(copied or [None])
+    holdings.extra = len(rows)
 
     # the holdings are checked first: they tell which rates are required
     holdings_valid = bool(data) and holdings.is_valid()
-    used = holdings.used_assets() if data else set()
     rates = RatesForm(
         data,
         assets=assets,
-        used=used,
-        # a new snapshot only hints at the old rates: saved by mistake,
-        # they would lie
-        previous=snapshot_rates(source) if source else {},
+        used=holdings.used_assets() if data else set(),
+        # a new record only hints at the old rates: saved by mistake, they
+        # would lie
+        previous=snapshot_rates(source) if source and is_new else {},
         saved={} if is_new else snapshot_rates(current),
     )
+    # saved from another tab since this page was opened; the page comes back
+    # with the new version, so sent once more it is a deliberate replacement
+    stale = bool(data) and data.get('version', '') != current.version
 
-    # both are checked, to show every mistake at once
-    if data and all([holdings_valid, rates.is_valid()]):
-        with transaction.atomic():
-            if is_new:
-                # the form sent again, after «back» in the browser: it lists
-                # all the places, so it replaces the record of that day
-                Snapshot.objects.filter(
-                    user=current.user,
-                    date=current.date,
-                ).delete()
-            current.save()
-            holdings.save()
-            for asset, value in rates.values(used):
-                Rate.objects.update_or_create(
-                    snapshot=current,
-                    asset=asset,
-                    defaults={'value': value},
-                )
-            # judged by the saved holdings and not by the form: one added in
-            # another tab is not on it, and without a rate it has no price
-            Rate.objects.filter(snapshot=current).exclude(
-                asset__in=current.holdings.values('asset'),
-            ).delete()
-        return None
+    # everything is checked, to show every mistake at once
+    if data and all([holdings_valid, rates.is_valid(), not stale]):
+        save_snapshot(current, holdings, rates)
+        return redirect(saved_url)
     context = {
         'holdings': holdings,
         'rates': rates,
         'snapshot': current,
+        'stale': stale,
+        'saved_total': Totals(current).total if stale and not is_new else None,
+        # the current rates have nothing to do with an old record
+        'loads_rates': is_new or current.date == timezone.localdate(),
         'assets': {
             asset.pk: {
                 'dollar': asset.is_dollar,
-                'perDollar': asset.shown_per_dollar,
+                'perDollar': asset.show_reversed,
                 'volatile': asset.volatile,
             }
             for asset in assets
@@ -191,25 +199,35 @@ def opened_date(request):
     return min(date, today)
 
 
+# one transaction, begun with a write lock (see the settings): nothing gets in
+# between the check of the version and the save
 @login_required
+@transaction.atomic
 def snapshot_new(request):
     date = opened_date(request)
     history = user_snapshots(request.user)
     # one record a day: a second one that day is an edit of the first
-    taken = history.filter(date=date).first()
-    if taken and request.method != 'POST':
-        return redirect('capital:snapshot_edit', pk=taken.pk)
-    current = Snapshot(user=request.user, date=date)
-    previous = history.filter(date__lt=date).first()
-    return (edit_snapshot(request, current, source=previous)
-            or redirect(f'{reverse("capital:overview")}?saved=1'))
+    current = history.filter(date=date).first()
+    if current and request.method != 'POST':
+        return redirect('capital:snapshot_edit', pk=current.pk)
+    return edit_snapshot(
+        request,
+        current or Snapshot(user=request.user, date=date),
+        source=current or history.filter(date__lt=date).first(),
+        saved_url=f'{reverse("capital:overview")}?saved=1',
+    )
 
 
 @login_required
+@transaction.atomic
 def snapshot_edit(request, pk):
     current = get_object_or_404(user_snapshots(request.user), pk=pk)
-    return (edit_snapshot(request, current)
-            or redirect('capital:snapshot', pk=current.pk))
+    return edit_snapshot(
+        request,
+        current,
+        source=current,
+        saved_url=reverse('capital:snapshot', args=[pk]),
+    )
 
 
 @login_required
@@ -236,30 +254,26 @@ def rates_api(request):
         quote = quotes[asset.symbol]
         if isinstance(quote, Quote):
             rate = asset.shown_rate(quote.price)
-            rates[asset.pk] = {
+            rates[asset.rate_key] = {
                 'value': AmountField().prepare_value(rate),
                 'text': f'{quantity(rate)} {asset.rate_unit}',
                 'note': f'Yahoo, {short_date(quote.date)}',
             }
         elif isinstance(quote, QuoteMissing):
-            rates[asset.pk] = {'error': 'У Yahoo нет курса'}
+            rates[asset.rate_key] = {'error': 'У Yahoo нет курса'}
         else:
-            rates[asset.pk] = {'error': 'Yahoo не отвечает'}
+            rates[asset.rate_key] = {'error': 'Yahoo не отвечает'}
     return JsonResponse({'rates': rates})
 
 
 @login_required
 def assets(request):
-    own_assets = user_assets(request.user)
     form = AssetForm(request.POST or None, instance=Asset(user=request.user))
     if request.method == 'POST' and form.is_valid():
         form.save()
         return redirect('capital:assets')
     context = {
-        'assets': sorted(
-            own_assets,
-            key=lambda asset: alphabetical(asset.name),
-        ),
+        'assets': user_assets(request.user),
         'form': form,
         'catalog': CATALOG,
         'tab': 'assets',
@@ -285,17 +299,11 @@ def asset_check_api(request):
         quote = check_symbol(symbol, request.user)
     except ValidationError as error:
         return JsonResponse({'error': error.message})
-    asset = Asset(
-        symbol=symbol,
-        inverted=quote.inverted,
-        # a rate below one is easier to read the other way round
-        show_reversed=quote.price < 1,
-    )
+    asset = Asset(symbol=symbol, **quote.switches)
     rate = quantity(asset.shown_rate(quote.price))
     return JsonResponse({
         'found': f'{quote.name}: {rate} {asset.rate_unit}',
-        'volatile': not quote.is_currency,
-        'reversed': asset.show_reversed,
+        'switches': quote.switches,
     })
 
 

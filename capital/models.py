@@ -27,17 +27,12 @@ class Asset(models.Model):
         max_length=64,
         verbose_name='Название',
     )
-    # «USDRUB=X» is roubles per dollar, «EURUSD=X» is dollars per euro
-    inverted = models.BooleanField(
-        default=False,
-        verbose_name='Курс указан за доллар',
-    )
     volatile = models.BooleanField(
         default=False,
         verbose_name='Волатильный',
     )
-    # only a matter of display: the stored rates stay as Yahoo Finance quotes
-    # them, but «357 AMD за $1» says more than «0,0028 $ за 1 AMD»
+    # only a matter of display: a stored rate is always dollars for a unit,
+    # but «357 AMD за $1» says more than «0,0028 $ за 1 AMD»
     show_reversed = models.BooleanField(
         default=False,
         verbose_name='Показывать курс наоборот',
@@ -63,23 +58,25 @@ class Asset(models.Model):
 
     @property
     def code(self):
-        """The short code next to an amount: «USDRUB=X» is «RUB»."""
+        """The short code next to an amount: «RUBUSD=X» is «RUB»."""
         if self.symbol.endswith('=X'):
             pair = self.symbol.removesuffix('=X')
-            return pair.removeprefix('USD') if self.inverted \
-                else pair.removesuffix('USD')
+            return pair.removeprefix('USD').removesuffix('USD')
         # «POL28321-USD»: the number only tells coins with one ticker apart
         return re.sub(r'(\d{4,})?-USD$', '', self.symbol)
 
     @property
-    def shown_per_dollar(self):
-        return self.inverted != self.show_reversed
-
-    @property
     def rate_unit(self):
-        if self.shown_per_dollar:
+        if self.show_reversed:
             return f'{self.code} за $1'
         return f'$ за 1 {self.code}'
+
+    @property
+    def rate_key(self):
+        """What a number on a page means. A page left open while the symbol
+        or the unit was changed has no field with the new key, so its number
+        is never read in the wrong unit."""
+        return f'usd/{self.symbol}' if self.show_reversed else self.symbol
 
     def shown_rate(self, value):
         """A stored rate as the pages show it."""
@@ -104,6 +101,10 @@ class Snapshot(models.Model):
         default=timezone.localdate,
         verbose_name='Дата',
     )
+    saved_at = models.DateTimeField(
+        auto_now=True,
+        verbose_name='Сохранено',
+    )
 
     class Meta:
         ordering = ['-date', 'user']
@@ -119,6 +120,11 @@ class Snapshot(models.Model):
     def __str__(self):
         return f'{self.user} | {self.date.strftime("%d %B %Y г.")}'
 
+    @property
+    def version(self):
+        """Changes with every save; empty while there is no record yet."""
+        return self.saved_at.isoformat() if self.pk else ''
+
 
 class Rate(models.Model):
     snapshot = models.ForeignKey(
@@ -133,7 +139,7 @@ class Rate(models.Model):
         related_name='rates',
         verbose_name='Валюта или актив',
     )
-    # as Yahoo Finance quotes it, see Asset.inverted
+    # dollars for one unit of the asset
     value = models.DecimalField(
         max_digits=24,
         decimal_places=12,
@@ -158,11 +164,6 @@ class Rate(models.Model):
 
     def __str__(self):
         return f'{self.asset}: {self.value.normalize():f}'
-
-    @property
-    def price(self):
-        """Dollars for one unit of the asset."""
-        return 1 / self.value if self.asset.inverted else self.value
 
     @property
     def shown(self):

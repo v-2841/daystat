@@ -3,21 +3,25 @@ from decimal import Decimal
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.forms.models import BaseInlineFormSet, inlineformset_factory
 
-from capital.models import Asset, Holding, Snapshot
-from capital.quotes import QuoteError, QuoteMissing, get_quote
-from capital.totals import Totals
-from daystats.forms import AlphabeticalIterator
+from capital.models import Asset, Holding
+from capital.quotes import QuoteError, QuoteForeign, QuoteMissing, get_quote
 from daystats.models import alphabetical
 
 
 SYMBOL = re.compile(r'[A-Z0-9.^=-]+')
 
 
+def check_digits(value):
+    # SQLite keeps a number as a float, and the sixteenth digit gets lost
+    if len(value.normalize().as_tuple().digits) > 15:
+        raise ValidationError('Не больше 15 цифр')
+
+
 class AmountField(forms.DecimalField):
     """A number as people type it: «1 500 000,5» as well as «1500000.5»."""
 
+    default_validators = [check_digits]
     widget = forms.TextInput(attrs={
         'inputmode': 'decimal',
         'autocomplete': 'off',
@@ -43,16 +47,15 @@ def check_symbol(symbol, user):
     if Asset.objects.filter(user=user, symbol=symbol).exists():
         raise ValidationError('Такой код уже добавлен')
     try:
-        quote = get_quote(symbol)
+        return get_quote(symbol)
     except QuoteMissing:
         raise ValidationError('Yahoo Finance не знает такого кода')
+    except QuoteForeign as error:
+        raise ValidationError(
+            f'Цена у этого кода в {error}, а нужна в долларах'
+        )
     except QuoteError:
         raise ValidationError('Yahoo Finance не отвечает, попробуйте позже')
-    if not quote.is_dollar_pair:
-        raise ValidationError(
-            f'Цена у этого кода в {quote.currency}, а нужна в долларах'
-        )
-    return quote
 
 
 class AssetForm(forms.ModelForm):
@@ -81,25 +84,27 @@ class AssetForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         if self.instance.pk:
             self.fields['symbol'].label = 'Код Yahoo Finance'
+        else:
+            # tells a switch set by the user from an untouched one
+            self.fields['volatile'].show_hidden_initial = True
+            self.fields['show_reversed'].show_hidden_initial = True
         if self.instance.is_dollar:
             del self.fields['symbol']
             del self.fields['show_reversed']
 
     def clean_symbol(self):
         symbol = self.cleaned_data['symbol'].upper()
-        asset = self.instance
         # a new name alone does not need Yahoo Finance
-        if asset.pk and symbol == asset.symbol:
-            return symbol
-        quote = check_symbol(symbol, asset.user)
-        if (asset.pk and quote.inverted != asset.inverted
-                and asset.rates.exists()):
-            # the saved rates would mean the opposite
-            raise ValidationError(
-                'У этого кода курс считается в другую сторону, чем в записях'
-            )
-        asset.inverted = quote.inverted
+        if symbol != self.instance.symbol:
+            self.quote = check_symbol(symbol, self.instance.user)
         return symbol
+
+    def clean(self):
+        # the page suggests the same, but may be sent before it knows
+        if not self.instance.pk and 'symbol' in self.cleaned_data:
+            for name, value in self.quote.switches.items():
+                if name not in self.changed_data:
+                    self.cleaned_data[name] = value
 
 
 class HoldingForm(forms.ModelForm):
@@ -120,44 +125,52 @@ class HoldingForm(forms.ModelForm):
             Holding.Kind.choices,
             key=lambda choice: alphabetical(choice[1]),
         )
-        # set before the queryset, which hands the choices to the widget
-        self.fields['asset'].iterator = AlphabeticalIterator
-        self.fields['asset'].queryset = assets
-        self.fields['asset'].empty_label = 'Валюта'
+        # a plain list shared by all the rows, and not a query for each
+        self.fields['asset'] = forms.TypedChoiceField(
+            choices=[('', 'Валюта')] + [
+                (asset.pk, asset.name) for asset in assets
+            ],
+            coerce={str(asset.pk): asset for asset in assets}.get,
+            label='Валюта',
+        )
         # the rows have no visible labels
         for field in self.fields.values():
             field.widget.attrs['aria-label'] = field.label
         self.fields['place'].widget.attrs['placeholder'] = 'Место'
         self.fields['amount'].widget.attrs['placeholder'] = 'Сумма'
 
+    def has_changed(self):
+        # every row has some kind, so a kind alone is still a blank row
+        return any(name != 'kind' for name in self.changed_data)
 
-class BaseHoldingFormSet(BaseInlineFormSet):
-    def get_queryset(self):
-        # the rows go as on the page of the record; a form sent back with
-        # errors keeps them as they were on the screen
-        if not hasattr(self, '_queryset'):
-            self._queryset = (
-                Totals(self.instance).holdings if self.instance.pk else []
-            )
-        return self._queryset
+
+class BaseHoldingFormSet(forms.BaseFormSet):
+    """The places of a record. The rows are not tied to the saved ones: the
+    form lists all the places, and a save replaces them."""
+
+    def initial_form_count(self):
+        # any row may be cleared, a copied one too
+        return 0
+
+    def rows(self):
+        """The rows to show: without the ones removed or left blank."""
+        return [form for form in self.forms
+                if not self.is_bound or form.has_changed()]
+
+    def filled(self):
+        return [form.cleaned_data for form in self.forms
+                if getattr(form, 'cleaned_data', None)]
 
     def used_assets(self):
-        return {
-            form.cleaned_data['asset'] for form in self.forms
-            if form.cleaned_data.get('asset')
-            and not form.cleaned_data.get('DELETE')
-        }
+        return {row['asset'] for row in self.filled() if row.get('asset')}
 
     def clean(self):
-        super().clean()
-        if not any(self.errors) and not self.used_assets():
+        if not any(self.errors) and not self.filled():
             raise ValidationError('Добавьте хотя бы одно место')
 
 
-HoldingFormSet = inlineformset_factory(
-    Snapshot,
-    Holding,
-    form=HoldingForm,
+HoldingFormSet = forms.formset_factory(
+    HoldingForm,
     formset=BaseHoldingFormSet,
     extra=0,
 )
@@ -170,16 +183,15 @@ class RatesForm(forms.Form):
 
     def __init__(self, *args, assets, used, saved, previous, **kwargs):
         super().__init__(*args, **kwargs)
-        self.assets = sorted(
-            (asset for asset in assets if not asset.is_dollar),
-            key=lambda asset: alphabetical(asset.name),
-        )
+        self.assets = [asset for asset in assets if not asset.is_dollar]
         self.saved = saved
         self.previous = previous
         for asset in self.assets:
             if asset.pk in saved:
-                self.initial[str(asset.pk)] = asset.shown_rate(saved[asset.pk])
-            self.fields[str(asset.pk)] = AmountField(
+                self.initial[asset.rate_key] = asset.shown_rate(
+                    saved[asset.pk],
+                )
+            self.fields[asset.rate_key] = AmountField(
                 max_digits=24,
                 decimal_places=12,
                 # reversed, it still has to fit into the database
@@ -192,7 +204,7 @@ class RatesForm(forms.Form):
         for asset in self.assets:
             yield {
                 'asset': asset,
-                'field': self[str(asset.pk)],
+                'field': self[asset.rate_key],
                 'previous': asset.pk in self.previous
                 and asset.shown_rate(self.previous[asset.pk]),
             }
@@ -200,14 +212,6 @@ class RatesForm(forms.Form):
     def stored_rate(self, asset):
         # an untouched rate stays as it is: one shown reversed is rounded, and
         # the way back would shift the total of an old record
-        name = str(asset.pk)
-        if asset.pk in self.saved and name not in self.changed_data:
+        if asset.pk in self.saved and asset.rate_key not in self.changed_data:
             return self.saved[asset.pk]
-        return asset.stored_rate(self.cleaned_data[name])
-
-    def values(self, used):
-        """The rates of the used assets to store: [(asset, value), …]."""
-        return [
-            (asset, self.stored_rate(asset))
-            for asset in self.assets if asset in used
-        ]
+        return asset.stored_rate(self.cleaned_data[asset.rate_key])

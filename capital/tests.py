@@ -4,15 +4,16 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import Client, SimpleTestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from capital.catalog import CATALOG
 from capital.forms import SYMBOL
 from capital.models import Asset, Holding, Rate, Snapshot
-from capital.quotes import (Quote, QuoteError, QuoteMissing, find_assets,
-                            get_quote)
+from capital.quotes import (Quote, QuoteError, QuoteForeign, QuoteMissing,
+                            find_assets, get_quote)
 from capital.totals import Totals
 from core.testing import SiteTestCase
 
@@ -21,24 +22,25 @@ NEW = '/capital/records/new/'
 DAY = datetime.timedelta(days=1)
 
 
-def quote(price, name, currency='USD', kind='CURRENCY'):
-    return Quote(Decimal(price), datetime.date(2026, 12, 24), currency, kind,
-                 name)
+def quote(price, name, is_currency=True):
+    return Quote(Decimal(price), datetime.date(2026, 12, 24), name,
+                 is_currency)
 
 
 # what Yahoo Finance answers in the tests: they never go online
 QUOTES = {
     'EURUSD=X': quote('1.1', 'EUR/USD'),
-    'USDRUB=X': quote('80', 'USD/RUB', 'RUB'),
+    'RUBUSD=X': quote('0.0125', 'RUB/USD'),
     'AMDUSD=X': quote('0.0025', 'AMD/USD'),
-    'EURRUB=X': quote('90', 'EUR/RUB', 'RUB'),
-    'BTC-USD': quote('50000', 'Bitcoin USD', kind='CRYPTOCURRENCY'),
+    'BTC-USD': quote('50000', 'Bitcoin USD', is_currency=False),
 }
 
 
 def fake_quote(symbol):
     if symbol == 'DOWN':
         raise QuoteError(symbol)
+    if symbol == 'EURRUB=X':
+        raise QuoteForeign('RUB')
     if symbol not in QUOTES:
         raise QuoteMissing(symbol)
     return QUOTES[symbol]
@@ -53,7 +55,7 @@ class CapitalTestCase(SiteTestCase):
                                  **flags)
             for symbol, name, flags in (
                 ('USD', 'Доллар', {}),
-                ('USDRUB=X', 'Рубль', {'inverted': True}),
+                ('RUBUSD=X', 'Рубль', {'show_reversed': True}),
                 ('AMDUSD=X', 'Драм', {'show_reversed': True}),
                 ('BTC-USD', 'Биткоин', {'volatile': True}),
             )
@@ -67,22 +69,26 @@ class CapitalTestCase(SiteTestCase):
             self.addCleanup(patcher.stop)
 
     def record(self, date, holdings, rates=()):
-        """A saved record: holdings are (kind, place, asset, amount)."""
+        """A saved record: holdings are (kind, place, asset, amount), and the
+        rates are as the pages show them, 80 for the rouble."""
         snapshot = Snapshot.objects.create(user=self.user, date=date)
         for asset, value in rates:
             Rate.objects.create(snapshot=snapshot, asset=asset,
-                                value=Decimal(value))
+                                value=asset.stored_rate(Decimal(value)))
         for kind, place, asset, amount in holdings:
             Holding.objects.create(snapshot=snapshot, kind=kind, place=place,
                                    asset=asset, amount=Decimal(amount))
         return snapshot
 
-    def send(self, url, rows, rates=(), stored=(), **extra):
-        """Posts the form; the first rows are the stored holdings."""
+    def send(self, url, rows, rates=(), version=None, **extra):
+        """Posts the form as a page that has just been opened."""
+        if version is None:
+            version = self.assertOpens(url).context['snapshot'].version
         data = {
             'holdings-TOTAL_FORMS': len(rows),
-            'holdings-INITIAL_FORMS': len(stored),
-            **{str(asset.pk): value for asset, value in rates},
+            'holdings-INITIAL_FORMS': 0,
+            'version': version,
+            **{asset.rate_key: value for asset, value in rates},
             **extra,
         }
         for index, (kind, place, asset, amount) in enumerate(rows):
@@ -92,8 +98,6 @@ class CapitalTestCase(SiteTestCase):
                 f'holdings-{index}-asset': asset.pk if asset else '',
                 f'holdings-{index}-amount': amount,
             })
-        for index, holding in enumerate(stored):
-            data[f'holdings-{index}-id'] = holding.pk
         return self.client.post(url, data)
 
 
@@ -165,8 +169,8 @@ class RecordTests(CapitalTestCase):
         return Totals(Snapshot.objects.get(user=self.user)).total
 
     def test_new_record(self):
-        # an empty row is simply left out
-        rows = [*self.rows, ('bank', '', None, '')]
+        # an empty row is simply left out, whatever its kind
+        rows = [*self.rows, ('bank', '', None, ''), ('cash', '', None, '')]
         response = self.send(NEW, rows, [(self.rub, '80')])
         self.assertRedirects(response, '/capital/?saved=1')
         snapshot = Snapshot.objects.get(user=self.user)
@@ -181,7 +185,7 @@ class RecordTests(CapitalTestCase):
         form = response.context['holdings'].forms[0]
         self.assertEqual((form['place'].value(), form['amount'].value()),
                          ('Сбер', '500'))
-        self.assertIsNone(response.context['rates'][str(self.rub.pk)].value())
+        self.assertIsNone(response.context['rates'][self.rub.rate_key].value())
         self.assertContains(response, 'В прошлый раз 75')
         # saved as it is, the copy is not taken for an untouched form
         self.send(NEW, [('bank', 'Сбер', self.rub, '500')], [(self.rub, '80')])
@@ -194,6 +198,8 @@ class RecordTests(CapitalTestCase):
             ('no place', [('bank', '', self.usd, '5')], []),
             ('negative', [('bank', 'А', self.usd, '-5')], []),
             ('letters', [('bank', 'А', self.usd, 'пять')], []),
+            # SQLite would lose the last digits, or fail to read it back
+            ('digits', [('bank', 'А', self.usd, '123456789,12345678')], []),
             ('nothing', [('bank', '', None, '')], []),
         ):
             with self.subTest(name):
@@ -201,23 +207,47 @@ class RecordTests(CapitalTestCase):
                 self.assertEqual(response.status_code, 200)
         self.assertFalse(Snapshot.objects.exists())
 
-    def test_form_sent_again_replaces_the_record_of_the_day(self):
+    def test_numbers_come_back_as_they_were_typed(self):
+        for amount in ('999999999999,999', '0,12345678'):
+            with self.subTest(amount):
+                self.send(NEW, [('bank', 'А', self.usd, amount)], version='')
+                holding = Holding.objects.get()
+                self.assertEqual(holding.amount,
+                                 Decimal(amount.replace(',', '.')))
+                Snapshot.objects.all().delete()
+
+    def test_other_tabs_are_not_overwritten_silently(self):
         self.send(NEW, self.rows, [(self.rub, '80')])
         first = Snapshot.objects.get(user=self.user)
         self.assertRedirects(self.client.get(NEW),
                              f'/capital/records/{first.pk}/edit/')
-        # with a mistake the saved record stays
-        self.send(NEW, [('bank', '', self.usd, '5')])
-        self.assertEqual(self.total(), 11000)
-        self.send(NEW, [('cash', 'Сейф', self.usd, '2000')])
-        self.assertEqual(self.total(), 2000)
+        edit = f'/capital/records/{first.pk}/edit/'
+        rows = [('cash', 'Сейф', self.usd, '2000')]
+        # the pages opened before that save: a new record and an edit
+        for url, version in ((NEW, ''), (edit, 'long ago')):
+            with self.subTest(url):
+                saved = self.total()
+                page = self.send(url, rows, version=version)
+                self.assertContains(page, 'сохранили в другой вкладке')
+                # nothing is saved, and nothing typed is lost
+                self.assertEqual(self.total(), saved)
+                self.assertContains(page, 'value="2000"')
+                # sent once more, it is a decision
+                self.send(url, rows,
+                          version=page.context['snapshot'].version)
+                self.assertEqual(self.total(), 2000)
+                self.send(edit, self.rows, [(self.rub, '80')])
+        # the address of the record stays
+        self.assertEqual(Snapshot.objects.get(user=self.user), first)
 
     def test_form_left_open_past_midnight_keeps_its_day(self):
         yesterday = self.today - DAY
-        self.send(NEW, self.rows, [(self.rub, '80')], date=yesterday)
+        self.send(NEW, self.rows, [(self.rub, '80')], date=yesterday,
+                  version='')
         self.assertEqual(Snapshot.objects.get().date, yesterday)
         # a date that has not come yet is not taken
-        self.send(NEW, self.rows, [(self.rub, '80')], date=self.today + DAY)
+        self.send(NEW, self.rows, [(self.rub, '80')], date=self.today + DAY,
+                  version='')
         self.assertEqual(Snapshot.objects.first().date, self.today)
 
     def test_edit(self):
@@ -228,33 +258,52 @@ class RecordTests(CapitalTestCase):
         ], [(self.rub, 80), (self.btc, 50000)])
         url = f'/capital/records/{snapshot.pk}/edit/'
         self.assertNotContains(self.assertOpens(url), 'data-rate-load')
-        self.send(
-            url,
-            [('bank', 'Сбер', self.rub, '16000'),
-             ('crypto', 'Кошелёк', self.btc, '1')],
-            [(self.rub, '80')],
-            stored=snapshot.holdings.all(),
-            **{'holdings-1-DELETE': 'on'},
-        )
+        # the row of the bitcoin is removed on the page, so it is not sent
+        self.send(url, [('bank', 'Сбер', self.rub, '16000')],
+                  [(self.rub, '80')], **{'holdings-TOTAL_FORMS': 2})
         snapshot.refresh_from_db()
         self.assertEqual((snapshot.date, self.total()), (date, 200))
         # the rate goes together with the last place in its currency
         self.assertEqual([rate.asset for rate in snapshot.rates.all()],
                          [self.rub])
 
-    def test_place_added_in_another_tab_keeps_its_rate(self):
-        snapshot = self.record(self.today, [('cash', 'А', self.usd, 10)])
-        cash = snapshot.holdings.all()
-        url = f'/capital/records/{snapshot.pk}/edit/'
-        self.send(url, [('cash', 'А', self.usd, '10'),
-                        ('crypto', 'Б', self.btc, '1')],
-                  [(self.btc, '50000')], stored=cash[:1])
-        self.send(url, [('cash', 'А', self.usd, '20')], stored=cash[:1])
-        self.assertEqual(self.total(), 50020)
+    def test_unit_changed_in_another_tab(self):
+        """360 drams for a dollar must not become 360 dollars for a dram."""
+        rows = [('cash', 'А', self.amd, '360000')]
+        rates = [(self.amd, '360')]
+        old_key = self.amd.rate_key
+        self.amd.show_reversed = False
+        self.amd.save()
+        page = self.send(NEW, rows, **{old_key: '360'})
+        self.assertFalse(Snapshot.objects.exists())
+        self.assertContains(page, '$ за 1 AMD')
+        self.amd.show_reversed = True
+        self.amd.save()
+        self.send(NEW, rows, rates)
+        self.assertEqual(round(self.total(), 6), 1000)
+
+    def test_rates_load_for_today_only(self):
+        for date, loads in ((self.today, True), (self.today - DAY, False)):
+            snapshot = self.record(date, [('cash', 'А', self.rub, 10)],
+                                   [(self.rub, 80)])
+            page = self.assertOpens(f'/capital/records/{snapshot.pk}/edit/')
+            self.assertEqual('data-rate-load' in page.content.decode(), loads)
+
+    def test_long_form_does_not_ask_for_the_assets_of_every_row(self):
+        counts = []
+        for size in (1, 30):
+            snapshot = self.record(self.today - size * DAY, [
+                ('cash', str(index), self.usd, 1) for index in range(size)
+            ])
+            with CaptureQueriesContext(connection) as queries:
+                self.assertOpens(f'/capital/records/{snapshot.pk}/edit/')
+            counts.append(len(queries))
+        self.assertEqual(*counts)
 
     def test_reversed_rate(self):
-        snapshot = self.record(self.today, [('cash', 'А', self.amd, 4000)],
-                               [(self.amd, '0.00279963')])
+        snapshot = self.record(self.today, [('cash', 'А', self.amd, 4000)])
+        Rate.objects.create(snapshot=snapshot, asset=self.amd,
+                            value=Decimal('0.00279963'))
         self.assertContains(
             self.assertOpens(f'/capital/records/{snapshot.pk}/'),
             '357,19 AMD за $1',
@@ -267,7 +316,7 @@ class RecordTests(CapitalTestCase):
         ):
             with self.subTest(typed):
                 self.send(url, [('cash', 'А', self.amd, '4000')],
-                          [(self.amd, typed)], stored=snapshot.holdings.all())
+                          [(self.amd, typed)])
                 self.assertEqual(snapshot.rates.get().value, stored)
 
     def test_delete(self):
@@ -344,22 +393,24 @@ class AssetTests(CapitalTestCase):
         self.client.force_login(self.other)
         for symbol, text, volatile, reversed_ in (
             ('eurusd=x', '1,1 $ за 1 EUR', False, False),
-            ('USDRUB=X', '80 RUB за $1', False, False),
+            ('RUBUSD=X', '80 RUB за $1', False, True),
             ('AMDUSD=X', '400 AMD за $1', False, True),
             ('BTC-USD', '50\u202f000 $ за 1 BTC', True, False),
         ):
             with self.subTest(symbol):
                 answer = self.check(symbol)
                 self.assertIn(text, answer['found'])
-                self.assertEqual((answer['volatile'], answer['reversed']),
-                                 (volatile, reversed_))
+                self.assertEqual(
+                    answer['switches'],
+                    {'volatile': volatile, 'show_reversed': reversed_},
+                )
 
     def test_wrong_symbols(self):
         for symbol, error in (
             ('NOPE', 'не знает такого кода'),
             ('DOWN', 'не отвечает'),
             ('EURRUB=X', 'а нужна в долларах'),
-            ('USDRUB=X', 'уже добавлен'),
+            ('RUBUSD=X', 'уже добавлен'),
             ('рубль', 'Выберите вариант из подсказок'),
         ):
             with self.subTest(symbol):
@@ -396,11 +447,28 @@ class AssetTests(CapitalTestCase):
     def test_add(self):
         self.add(' eurusd=x ')
         euro = Asset.objects.get(user=self.user, symbol='EURUSD=X')
-        self.assertEqual((euro.code, euro.inverted), ('EUR', False))
+        self.assertEqual((euro.code, euro.volatile, euro.show_reversed),
+                         ('EUR', False, False))
+
+    def test_switches_do_not_depend_on_the_speed_of_yahoo(self):
+        for sent, volatile in (
+            # sent before the page learned that it is a coin
+            ({'initial-volatile': 'False'}, True),
+            # suggested and left as it is, or switched off by the user
+            ({'initial-volatile': 'true', 'volatile': 'on'}, True),
+            ({'initial-volatile': 'true'}, False),
+        ):
+            with self.subTest(sent):
+                Asset.objects.filter(symbol='BTC-USD').delete()
+                self.add('BTC-USD', **sent)
+                self.assertEqual(Asset.objects.get(symbol='BTC-USD').volatile,
+                                 volatile)
 
     def test_code_next_to_an_amount(self):
         for symbol, code in (
             ('AMDUSD=X', 'AMD'),
+            ('USDAMD=X', 'AMD'),
+            ('AMD=X', 'AMD'),
             ('BTC-USD', 'BTC'),
             ('POL28321-USD', 'POL'),
             ('1INCH-USD', '1INCH'),
@@ -415,14 +483,14 @@ class AssetTests(CapitalTestCase):
 
     def test_rename_does_not_need_yahoo(self):
         with mock.patch('capital.forms.get_quote', side_effect=QuoteError):
-            self.edit(self.rub, 'USDRUB=X', 'Рубли')
+            self.edit(self.rub, 'RUBUSD=X', 'Рубли')
         self.rub.refresh_from_db()
-        self.assertEqual((self.rub.name, self.rub.inverted), ('Рубли', True))
+        self.assertEqual(self.rub.name, 'Рубли')
 
     def test_new_symbol_keeps_the_records(self):
         snapshot = self.record(timezone.localdate(),
                                [('bank', 'А', self.amd, 1000)],
-                               [(self.amd, '0.0025')])
+                               [(self.amd, '400')])
         self.edit(self.amd, 'eurusd=x')
         self.amd.refresh_from_db()
         self.assertEqual(self.amd.symbol, 'EURUSD=X')
@@ -438,19 +506,6 @@ class AssetTests(CapitalTestCase):
                 self.assertContains(self.edit(self.amd, symbol), error)
         self.amd.refresh_from_db()
         self.assertEqual(self.amd.symbol, 'AMDUSD=X')
-
-    def test_new_symbol_never_turns_the_saved_rates_over(self):
-        # nothing is saved yet: the direction just follows the symbol
-        self.edit(self.rub, 'EURUSD=X')
-        self.rub.refresh_from_db()
-        self.assertFalse(self.rub.inverted)
-        self.record(timezone.localdate(), [('bank', 'А', self.rub, 1)],
-                    [(self.rub, '1.1')])
-        self.assertContains(self.edit(self.rub, 'USDRUB=X'),
-                            'в другую сторону')
-        self.rub.refresh_from_db()
-        self.assertEqual((self.rub.symbol, self.rub.inverted),
-                         ('EURUSD=X', False))
 
     def test_used_asset_stays(self):
         self.record(timezone.localdate(), [('bank', 'А', self.rub, 1)],
@@ -479,33 +534,44 @@ class RatesTests(CapitalTestCase):
             {'asset': [asset.pk for asset in assets]},
         ).json()['rates']
         self.assertEqual(rates, {
-            str(self.rub.pk): {
+            self.rub.rate_key: {
                 'value': '80',
                 'text': '80 RUB за $1',
                 'note': 'Yahoo, 24 дек.',
             },
-            str(self.amd.pk): {
+            self.amd.rate_key: {
                 'value': '400',
                 'text': '400 AMD за $1',
                 'note': 'Yahoo, 24 дек.',
             },
-            str(down.pk): {'error': 'Yahoo не отвечает'},
-            str(gone.pk): {'error': 'У Yahoo нет курса'},
+            down.rate_key: {'error': 'Yahoo не отвечает'},
+            gone.rate_key: {'error': 'У Yahoo нет курса'},
         })
 
     def test_wrong_request(self):
         self.assertMissing('/capital/rates/?asset=rub')
 
 
+class Closes(list):
+    """As much of a pandas series as get_quote needs."""
+    iloc = property(lambda self: self)
+    index = [datetime.datetime(2026, 12, 24)]
+
+    def dropna(self):
+        return self
+
+
 class YahooTests(SimpleTestCase):
-    def ask(self, failure):
-        """get_quote with a yfinance that fails: the real one is slow to
-        import and needs the network."""
+    def ask(self, failure=None, **answer):
+        """get_quote with a yfinance that answers or fails: the real one is
+        slow to import and needs the network."""
         class Missing(Exception):
             pass
 
         module = SimpleNamespace(
-            Ticker=mock.Mock(side_effect=failure or Missing),
+            Ticker=mock.Mock(side_effect=failure or (
+                None if answer else Missing
+            ), **answer),
             config=SimpleNamespace(debug=SimpleNamespace()),
         )
         exceptions = SimpleNamespace(YFTickerMissingError=Missing)
@@ -513,7 +579,30 @@ class YahooTests(SimpleTestCase):
             'yfinance': module,
             'yfinance.exceptions': exceptions,
         }):
-            get_quote('X')
+            return get_quote('X')
+
+    def quote(self, close, name, currency, kind='CURRENCY'):
+        ticker = mock.Mock(history_metadata={
+            'shortName': name, 'currency': currency, 'instrumentType': kind,
+        })
+        ticker.history.return_value = {'Close': Closes(close)}
+        return self.ask(return_value=ticker)
+
+    def test_price_is_always_dollars_for_a_unit(self):
+        for answer, price in (
+            (([80.0], 'USD/RUB', 'RUB'), Decimal('0.0125')),
+            (([0.0125], 'RUB/USD', 'USD'), Decimal('0.0125')),
+            (([50000.0], 'Bitcoin USD', 'USD', 'CRYPTOCURRENCY'), 50000),
+        ):
+            with self.subTest(answer):
+                self.assertEqual(self.quote(*answer).price, price)
+
+    def test_senseless_prices_are_refused(self):
+        for close in ([], [0.0], [-1.0], [float('inf')]):
+            with self.subTest(close), self.assertRaises(QuoteMissing):
+                self.quote(close, 'EUR/USD', 'USD')
+        with self.assertRaisesMessage(QuoteForeign, 'EUR'):
+            self.quote([200.0], 'Apple', 'EUR', 'EQUITY')
 
     def search(self, query, **answer):
         module = SimpleNamespace(Search=mock.Mock(**answer))

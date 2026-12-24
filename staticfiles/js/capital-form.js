@@ -10,12 +10,12 @@
     const template = document.getElementById("holding-template");
     const count = form.querySelector('[name="holdings-TOTAL_FORMS"]');
     const ratesCard = document.getElementById("rates");
-    // only a new record has it: the current rates are of no use to an old one
+    // only the record of today has it: an old one keeps its own rates
     const ratesUrl = form.dataset.ratesUrl;
 
     const field = (row, name) => row.querySelector(`[name$="-${name}"]`);
     const rows = () =>
-        [...list.querySelectorAll("[data-holding]")].filter((row) => !row.hidden);
+        [...list.querySelectorAll("[data-holding]")];
     const rateBlock = (id) => form.querySelector(`[data-rate="${id}"]`);
 
     // «1 500 000,5» and «1500000.5» are the same number, as on the server
@@ -25,7 +25,8 @@
     };
 
     const usd = (value) => {
-        const rounded = Math.round(Math.abs(value));
+        // 0.29 * 50 is 14.499999999999998 here and 14.5 on the server
+        const rounded = Math.round(Math.abs(value).toPrecision(14));
         const digits = rounded
             .toString()
             .replace(/\B(?=(\d{3})+$)/g, "\u202f");
@@ -35,6 +36,7 @@
     // dollars for one unit, NaN while the rate is unknown
     const price = (id) => {
         const asset = assets[id];
+        if (!asset) return NaN;
         if (asset.dollar) return 1;
         const rate = parse(rateBlock(id).querySelector("input").value);
         if (!(rate > 0)) return NaN;
@@ -70,7 +72,8 @@
             .then(({ rates }) => {
                 blocks.forEach((block) => {
                     const input = block.querySelector("input");
-                    const rate = rates[block.dataset.rate]
+                    // by the name of the field: it tells the unit too
+                    const rate = rates[input.name]
                         || { error: "Не удалось загрузить" };
                     busy(block, false);
                     // typed by hand while the request was on its way
@@ -119,20 +122,19 @@
         let stable = 0;
         rows().forEach((row) => {
             const id = field(row, "asset").value;
-            const amount = parse(field(row, "amount").value);
+            const text = field(row, "amount").value.trim();
             const label = row.querySelector("[data-holding-dollars]");
-            if (Number.isNaN(amount) || !id) {
-                label.textContent = "";
-                return;
-            }
+            label.textContent = "";
+            // a blank row is left out on the server too
+            if (!id && !text && !field(row, "place").value.trim()) return;
+            const amount = parse(text);
             const sign = field(row, "kind").value === "owed" ? -1 : 1;
-            const dollars = amount ? sign * amount * price(id) : 0;
-            label.textContent = Number.isNaN(dollars)
-                ? "нет курса"
-                : `≈ ${usd(dollars)}`;
-            // one unknown rate makes the whole total unknown
+            const dollars = amount === 0 ? 0 : sign * amount * price(id);
+            if (!Number.isNaN(dollars)) label.textContent = `≈ ${usd(dollars)}`;
+            else if (id && !Number.isNaN(amount)) label.textContent = "нет курса";
+            // one unfinished row makes the whole total unknown
             total += dollars;
-            if (!assets[id].volatile) stable += dollars;
+            if (!assets[id]?.volatile) stable += dollars;
         });
         const show = (id, value) => {
             document.getElementById(id).textContent = Number.isNaN(value)
@@ -154,13 +156,11 @@
         refresh();
     });
 
-    // the row stays in the form, marked: the server removes it on save
+    // the server saves the rows it gets, so a removed one is just not sent
     list.addEventListener("click", (event) => {
         const button = event.target.closest("[data-holding-remove]");
         if (!button) return;
-        const row = button.closest("[data-holding]");
-        field(row, "DELETE").checked = true;
-        row.hidden = true;
+        button.closest("[data-holding]").remove();
         refresh();
     });
 
@@ -171,4 +171,32 @@
         refresh();
     });
     refresh();
+
+    // ------------------------------------------------------- new assets
+    // back from another tab: the assets added there join the lists, and what
+    // is typed here stays
+    document.addEventListener("visibilitychange", async () => {
+        if (document.hidden) return;
+        const response = await fetch(location.href).catch(() => null);
+        if (!response?.ok) return;
+        const page = new DOMParser().parseFromString(
+            await response.text(), "text/html"
+        );
+        const fresh = page.getElementById("capital-assets");
+        // signed out in the meantime
+        if (!fresh) return;
+        Object.entries(JSON.parse(fresh.textContent)).forEach(([id, asset]) => {
+            if (assets[id]) return;
+            assets[id] = asset;
+            const choice = page
+                .getElementById("holding-template")
+                .content.querySelector(`option[value="${id}"]`);
+            [...rows(), template.content].forEach((row) => {
+                field(row, "asset").append(choice.cloneNode(true));
+            });
+            const block = page.querySelector(`[data-rate="${id}"]`);
+            if (block) document.getElementById("rate-list").append(block);
+        });
+        refresh();
+    });
 })();

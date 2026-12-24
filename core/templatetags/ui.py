@@ -32,7 +32,10 @@ def field_class(field, css):
     attrs = dict(field.field.widget.attrs)
     existing = attrs.pop('class', '')
     attrs['class'] = f'{existing} {css}'.strip()
-    return field.as_widget(attrs=attrs)
+    widget = field.as_widget(attrs=attrs)
+    if field.field.show_hidden_initial:
+        widget += field.as_hidden(only_initial=True)
+    return widget
 
 
 @register.filter

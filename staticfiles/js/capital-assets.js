@@ -6,8 +6,6 @@
     if (!symbol) return;
 
     const name = form.querySelector('[name="name"]');
-    const volatile = form.querySelector('[name="volatile"]');
-    const reversed = form.querySelector('[name="show_reversed"]');
     const list = document.getElementById("asset-options");
     const template = document.getElementById("asset-option");
     const note = document.getElementById("asset-note");
@@ -47,6 +45,15 @@
     };
 
     // ----------------------------------------------------------- rate
+    // a switch set by the user differs from its hidden initial value and
+    // stays; an untouched one follows the suggestion here and on the server
+    const suggest = ([key, value]) => {
+        const box = form.querySelector(`[name="${key}"]`);
+        const initial = form.querySelector(`[name="initial-${key}"]`);
+        if (String(box.checked) === initial.value.toLowerCase()) box.checked = value;
+        initial.value = value;
+    };
+
     const check = () => {
         cancel();
         if (!symbol.value.trim()) return;
@@ -55,8 +62,7 @@
         ask(form.dataset.checkUrl, { symbol: symbol.value }).then((data) => {
             note.textContent = data.error || data.found;
             if (data.error || saved) return;
-            volatile.checked = data.volatile;
-            reversed.checked = data.reversed;
+            Object.entries(data.switches).forEach(suggest);
         });
     };
 
@@ -116,6 +122,7 @@
         if (text.length < 2) return;
         timer = setTimeout(() => {
             ask(form.dataset.searchUrl, { q: text }).then((data) => {
+                if (document.activeElement !== symbol) return;
                 const known = new Set(own.map((item) => item.symbol));
                 const items = own.concat(
                     (data.found ?? []).filter((item) => !known.has(item.symbol))
@@ -131,6 +138,8 @@
     });
 
     symbol.addEventListener("keydown", (event) => {
+        // a hint on its way must not open the list again
+        if (event.key === "Escape") cancel();
         if (list.hidden) return;
         const count = list.children.length;
         if (event.key === "ArrowDown") mark((active + 1) % count);

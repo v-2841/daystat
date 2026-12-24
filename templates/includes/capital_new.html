@@ -1,0 +1,12 @@
+{% load ui %}
+{# one record a day: the same address edits the one of today #}
+<a class="btn btn-primary mb-4 w-full sm:w-auto"
+   href="{% url 'capital:snapshot_new' %}">
+    {% if snapshot.date == today %}
+        {% icon "pencil-simple" "icon w-5 h-5" %}
+        <span>Изменить за сегодня</span>
+    {% else %}
+        {% icon "plus" "icon w-5 h-5" %}
+        <span>Новая запись</span>
+    {% endif %}
+</a>
