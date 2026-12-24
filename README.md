@@ -195,14 +195,15 @@ cp .env.example .env
 Available settings:
 
 ```env
-SECRET_KEY=change-me
+SECRET_KEY=any-random-text
 DEBUG=True
 ALLOWED_HOSTS=127.0.0.1, localhost
 CSRF_TRUSTED_ORIGINS=http://127.0.0.1:8000, http://localhost:8000
 ```
 
-For production, use a long random `SECRET_KEY`, set `DEBUG=False`, and replace
-`ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS` with the real domain names.
+The site does not work without a `SECRET_KEY`. For production, use a long random
+one, set `DEBUG=False`, and replace `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS` with
+the real domain names.
 
 ## Local Development
 
@@ -283,13 +284,14 @@ workflow, or `gh workflow run deploy.yml`. It connects over SSH and runs:
 ```bash
 cd <PROJECT_FOLDER> &&
 git pull &&
-docker compose up -d --build &&
+docker compose up -d --build --wait &&
 docker image prune -f
 ```
 
 The image is built while the old version still works, so the site stops for a
-few seconds only. When a step fails, the rest is skipped. Migrations are applied
-by `entrypoint.sh`.
+few seconds only. The workflow succeeds when Gunicorn of the new version accepts
+connections (the healthcheck in `docker-compose.yml`). When a step fails, the
+rest is skipped. Migrations are applied by `entrypoint.sh`.
 
 The workflow needs these GitHub secrets:
 

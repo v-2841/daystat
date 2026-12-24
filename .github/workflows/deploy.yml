@@ -13,10 +13,10 @@ jobs:
           host: ${{ secrets.HOST }}
           username: ${{ secrets.USER }}
           password: ${{ secrets.PASSWORD }}
-          # the image is built while the old version still works; a failed step
-          # stops the rest, and the site stays as it was
+          # the image is built while the old version still works, and --wait
+          # fails unless the new one gets healthy; a failed step stops the rest
           script: |
             cd ${{ secrets.PROJECT_FOLDER }} &&
             git pull &&
-            docker compose up -d --build &&
+            docker compose up -d --build --wait &&
             docker image prune -f
