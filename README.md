@@ -362,6 +362,11 @@ Design tokens (colors, surfaces, radii, motion) live in
 blocks; the compiled result is written to `staticfiles/css/tailwind.css`, which
 is generated and therefore not tracked by Git.
 
+Only the header, the bottom bar, and the menus blur the page under them
+(`.glass`). A card (`.card`) is just translucent: a blur is drawn anew on every
+frame, and one of the size of a card made scrolling and charts stutter on
+tablets.
+
 - The theme follows the system setting and can be overridden with the header
   toggle; the choice is stored in `localStorage`.
 - There are two palettes: pink, the default for women's profiles and the login
